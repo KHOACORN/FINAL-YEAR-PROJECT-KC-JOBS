@@ -1,0 +1,331 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+enum Role {
+  ADMIN
+  EMPLOYER
+  CANDIDATE
+}
+
+enum ApplicationStatus {
+  PENDING
+  REVIEWING
+  INTERVIEW
+  OFFER
+  REJECTED
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  REMOTE
+}
+
+enum ExperienceLevel {
+  ENTRY
+  JUNIOR
+  MID
+  SENIOR
+  LEAD
+  EXECUTIVE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String?  // ⬅️ CHANGED: Made optional for Google OAuth users
+  role         Role     @default(CANDIDATE)
+  isActive     Boolean  @default(true)
+  avatarUrl    String?
+  phone        String?
+  address      String?
+  bio          String?
+  
+  // Google OAuth fields
+  googleId     String?  @unique
+  authProvider String?  @default("local") // "local" or "google"
+  
+  // Extended candidate profile fields
+  title            String?  // Job title/position
+  website          String?  // Personal website
+  linkedin         String?  // LinkedIn profile
+  github           String?  // GitHub profile
+  education        String?  // Education background
+  experience       String?  // Years of experience
+  expectedSalary   String?  // Expected salary range
+  availableDate    String?  // Available start date
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Remove direct company relation and add many-to-many relation
+  // company      Company? @relation(fields: [companyId], references: [id])
+  // companyId    String?
+
+  // Add many-to-many relation with companies
+  userCompanies UserCompany[]
+  
+  applications Application[]
+  cvs          CV[]
+  userSkills   UserSkill[]
+  savedJobs    SavedJob[]
+  viewsReceived ProfileView[] @relation("ViewedProfile")
+  viewsGiven   ProfileView[] @relation("ViewerProfile")
+  enrollments Enrollment[]
+  reviews     Review[]
+}
+
+model Company {
+  id          String   @id @default(cuid())
+  name        String
+  website     String?
+  logoUrl     String?
+  description String?
+  size        String?
+  founded     Int?
+  location    String?
+  industry    Industry? @relation(fields: [industryId], references: [id])
+  industryId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Change from owner to userCompanies for many-to-many relation
+  // owner   User[]
+  userCompanies UserCompany[]
+  jobs    Job[]
+}
+
+// New model for many-to-many relationship between User and Company
+model UserCompany {
+  id        String   @id @default(cuid())
+  userId    String
+  companyId String
+  role      String   @default("OWNER") // OWNER, ADMIN, MEMBER
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+}
+
+model Job {
+  id              String          @id @default(cuid())
+  title           String
+  description     String
+  location        String
+  type            JobType         @default(FULL_TIME)
+  experienceLevel ExperienceLevel @default(MID)
+  salaryMin       Int?
+  salaryMax       Int?
+  imageUrl        String?
+  isActive        Boolean         @default(true)
+  deadline        DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  company         Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)  // ⬅️ FIX 1: Thêm onDelete
+  companyId       String
+  industry        Industry?       @relation(fields: [industryId], references: [id], onDelete: SetNull) // ⬅️ FIX 2: Thêm onDelete
+  industryId      String?
+
+  applications    Application[]
+  skills          JobSkill[]
+  savedBy         SavedJob[]
+}
+
+model Application {
+  id           String            @id @default(cuid())
+  coverNote    String?
+  status       ApplicationStatus @default(PENDING)
+  feedback     String?
+  interviewDate DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  job          Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)      // ⬅️ FIX 3: Thêm onDelete
+  jobId        String
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)     // ⬅️ FIX 4: Thêm onDelete
+  userId       String
+  cv           CV?               @relation(fields: [cvId], references: [id], onDelete: SetNull)       // ⬅️ FIX 5: Thêm onDelete
+  cvId         String?
+
+  @@unique([userId, jobId])  // ⬅️ FIX 6: Thêm constraint để tránh duplicate applications
+}
+
+model CV {
+  id           String   @id @default(cuid())
+  filePath     String
+  fileName     String?
+  fileSize     Int?
+  fileType     String?
+  text         String?
+  parsedData   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)  // ⬅️ FIX 7: Thêm onDelete
+  userId       String
+  applications Application[]
+}
+
+model Skill {
+  id           String @id @default(cuid())
+  name         String @unique
+  category     String?
+  description  String?
+  jobs         JobSkill[]
+  courses      CourseSkill[]
+  users        UserSkill[]
+}
+
+model UserSkill {
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)  // ⬅️ FIX 8: Thêm onDelete
+  userId       String
+  skill        Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade) // ⬅️ FIX 9: Thêm onDelete
+  skillId      String
+  proficiency  Int?
+  yearsOfExperience Int?
+
+  @@id([userId, skillId])
+}
+
+model JobSkill {
+  job          Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)   // ⬅️ FIX 10: Thêm onDelete
+  jobId        String
+  skill        Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade) // ⬅️ FIX 11: Thêm onDelete
+  skillId      String
+  importance   Int?
+
+  @@id([jobId, skillId])
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String   @unique
+  description String
+  level       String   // "Cơ bản", "Nâng cao", "Chuyên gia"
+  price       Int      // Giá bằng VNĐ
+  duration    String   // "8 tuần"
+  students    Int      @default(0)
+  rating      Float    @default(0)
+  image       String
+  instructor  String
+  featured    Boolean  @default(false)
+  curriculum  Json     // Array of curriculum items
+  skills      Json     // Array of skills
+  status      String   @default("active") // active, draft, archived
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  enrollments Enrollment[]
+  reviews     Review[]
+  courseSkills CourseSkill[]
+
+  @@index([level])
+  @@index([featured])
+  @@index([status])
+}
+
+model Enrollment {
+  id         String   @id @default(cuid())
+  userId     String
+  courseId   String
+  progress   Float    @default(0) // 0-100
+  status     String   @default("active") // active, completed, cancelled
+  enrolledAt DateTime @default(now())
+  completedAt DateTime?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  rating    Int      // 1-5
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+}
+
+model CourseSkill {
+  course       Course @relation(fields: [courseId], references: [id], onDelete: Cascade)  // ⬅️ FIX 12: Thêm onDelete
+  courseId     String
+  skill        Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)   // ⬅️ FIX 13: Thêm onDelete
+  skillId      String
+
+  @@id([courseId, skillId])
+}
+
+model Industry {
+  id           String @id @default(cuid())
+  name         String @unique
+  description  String?
+  companies    Company[]
+  jobs         Job[]
+}
+
+model SavedJob {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  jobId     String
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, jobId])
+}
+
+model ProfileView {
+  id        String   @id @default(cuid())
+  viewer    User     @relation("ViewerProfile", fields: [viewerId], references: [id], onDelete: Cascade)
+  viewerId  String
+  viewed    User     @relation("ViewedProfile", fields: [viewedId], references: [id], onDelete: Cascade)
+  viewedId  String
+  createdAt DateTime @default(now())
+  
+  @@unique([viewerId, viewedId])
+}
+
+model ContactMessage {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  subject     String
+  message     String
+  status      String   @default("unread") // unread, read, replied
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  response    String?
+  respondedAt DateTime?
+  respondedBy String?
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([email])
+}

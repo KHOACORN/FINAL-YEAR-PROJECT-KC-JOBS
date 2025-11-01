@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test API</title>
+</head>
+<body>
+    <h1>Test API</h1>
+    <button onclick="login()">Login</button>
+    <button onclick="getUserCompanies()">Get User Companies</button>
+    <div id="result"></div>
+
+    <script>
+        let token = null;
+
+        async function login() {
+            try {
+                const response = await fetch('http://localhost:8080/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: 'hr@techviet.com',
+                        password: 'password123'
+                    }),
+                });
+                
+                const data = await response.json();
+                console.log('Login response:', data);
+                
+                if (data.token) {
+                    token = data.token;
+                    document.getElementById('result').innerHTML = '<p>Login successful!</p>';
+                } else {
+                    document.getElementById('result').innerHTML = '<p>Login failed: ' + JSON.stringify(data) + '</p>';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('result').innerHTML = '<p>Error: ' + error.message + '</p>';
+            }
+        }
+
+        async function getUserCompanies() {
+            if (!token) {
+                document.getElementById('result').innerHTML = '<p>Please login first</p>';
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:8080/api/user/companies', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json',
+                    },
+                });
+                
+                const data = await response.json();
+                console.log('User companies:', data);
+                document.getElementById('result').innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('result').innerHTML = '<p>Error: ' + error.message + '</p>';
+            }
+        }
+    </script>
+</body>
+</html>
