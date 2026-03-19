@@ -25,9 +25,9 @@ import { ReactNode, useState } from "react";
 
 const createSignInSchema = (t: (key: string) => string) =>
   z.object({
-    email: z.string().email(),
-    password: z.string().min(6),
-    role: z.enum(["CANDIDATE", "EMPLOYER"], {
+    email: z.string().email().optional(),
+    password: z.string().min(6).optional(),
+    role: z.enum(["CANDIDATE", "EMPLOYER", "GUEST"], {
       required_error: "Vui lòng chọn vai trò",
     }),
     remember: z.boolean().optional(),
@@ -45,6 +45,8 @@ const createSignUpSchema = (t: (key: string) => string) =>
       agree: z.boolean(),
     })
     .refine((d) => d.agree === true, { path: ["agree"] });
+
+// Guest user doesn't need signup - just quick access
 
 interface AuthProps {
   onAuthSuccess?: () => void;
@@ -67,7 +69,12 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
 
   const signinForm = useForm<z.infer<typeof signInSchema>>({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: "", password: "", role: "CANDIDATE", remember: true },
+    defaultValues: { 
+      email: "", 
+      password: "", 
+      role: "CANDIDATE", 
+      remember: true 
+    },
     mode: "onChange",
   });
 
@@ -76,9 +83,52 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
     defaultValues: { name: "", email: "", password: "", role: "CANDIDATE", agree: false },
     mode: "onChange",
   });
+  
+  // Track selected role for conditional rendering (must be after form initialization)
+  const selectedRole = signinForm.watch("role");
 
   const onSignin = async (v: z.infer<typeof signInSchema>) => {
     try {
+      console.log('[GUEST LOGIN] Starting guest login flow, role:', v.role);
+      
+      // Handle GUEST login - no credentials needed
+      if (v.role === 'GUEST') {
+        console.log('[GUEST LOGIN] Sending guest login request to API');
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: 'GUEST' }),
+        });
+
+        console.log('[GUEST LOGIN] API response status:', res.status);
+        const data = await res.json();
+        console.log('[GUEST LOGIN] API response data:', data);
+
+        if (!res.ok) {
+          console.error('[GUEST LOGIN] Login failed:', data.error);
+          throw new Error(data.error || "Guest login failed");
+        }
+
+        console.log('[GUEST LOGIN] Setting auth context with user:', data.user);
+        setAuth({ user: data.user, token: data.token });
+        toast.success('Đã truy cập với tư cách Khách');
+        
+        // Redirect to guest dashboard for guests
+        if (onAuthSuccess) {
+          console.log('[GUEST LOGIN] Calling onAuthSuccess callback and navigating to guest dashboard');
+          onAuthSuccess();
+          setTimeout(() => {
+            console.log('[GUEST LOGIN] Navigating to /guest/dashboard');
+            navigate("/guest/dashboard");
+          }, 500);
+        } else {
+          console.log('[GUEST LOGIN] Direct navigation to /guest/dashboard');
+          navigate("/guest/dashboard");
+        }
+        return;
+      }
+
+      // Regular login for CANDIDATE and EMPLOYER
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -107,13 +157,19 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
       toast.success(`Chào mừng ${firstName}! Đăng nhập thành công.`);
 
       // Redirect based on role
-      let redirectTo = "/home";
+      let redirectTo = "/about";
       if (data.user.role === "ADMIN") {
+        // For admin, go directly to admin dashboard
         redirectTo = "/admin";
       } else if (data.user.role === "EMPLOYER") {
-        redirectTo = "/employer/dashboard";
+        // For employer, go to employer dashboard after about
+        setTimeout(() => navigate("/employer/dashboard"), 1500);
+      } else if (data.user.role === "GUEST") {
+        // For guest, go to guest dashboard
+        redirectTo = "/guest/dashboard";
       } else {
-        redirectTo = "/dashboard"; // CANDIDATE
+        // For candidate, go to candidate dashboard after about
+        setTimeout(() => navigate("/dashboard"), 1500);
       }
       
       if (onAuthSuccess) {
@@ -147,28 +203,16 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
         throw new Error(data.error || "Đăng ký thất bại");
       }
 
-      setAuth({ user: data.user, token: data.token });
+      // Store email for potential resend verification
+      localStorage.setItem('pending_verification_email', v.email);
 
-      const firstName = data.user.name.split(" ")[0];
-      const roleText = data.user.role === "EMPLOYER" ? "nhà tuyển dụng" : "ứng viên";
-      toast.success(`Chào mừng ${firstName}! Tài khoản ${roleText} đã được tạo thành công.`);
+      // Show success message for email verification
+      toast.success(`Chúc mừng ${v.name}! Tài khoản đã được tạo thành công. Vui lòng kiểm tra email để lấy mã xác nhận.`);
 
-      // Redirect based on role  
-      let redirectTo = "/home";
-      if (data.user.role === "ADMIN") {
-        redirectTo = "/admin";
-      } else if (data.user.role === "EMPLOYER") {
-        redirectTo = "/employer/dashboard";
-      } else {
-        redirectTo = "/dashboard"; // CANDIDATE
-      }
-      
-      if (onAuthSuccess) {
-        onAuthSuccess();
-        setTimeout(() => navigate(redirectTo), 500);
-      } else {
-        navigate(redirectTo);
-      }
+      // Redirect to verification page immediately
+      setTimeout(() => {
+        navigate('/verify-email');
+      }, 1500);
     } catch (e: any) {
       toast.error(e.message || "Đăng ký thất bại");
       console.error("Register error:", e);
@@ -207,8 +251,8 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                       <FormControl>
                         <RadioGroup
                           onValueChange={field.onChange}
-                          defaultValue={field.value}
-                          className="grid grid-cols-2 gap-3"
+                          value={field.value}
+                          className="grid grid-cols-1 sm:grid-cols-3 gap-3"
                         >
                           <div>
                             <RadioGroupItem
@@ -218,12 +262,12 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                             />
                             <label
                               htmlFor="signin-candidate"
-                              className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
+                              className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 sm:p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
                             >
                               <UserCheck className="mb-2 h-5 w-5 peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary" />
                               <div className="text-center">
-                                <div className="font-semibold text-sm">Ứng viên</div>
-                                <div className="text-xs text-muted-foreground mt-0.5">Tìm việc làm</div>
+                                <div className="font-semibold text-sm peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary">Ứng viên</div>
+                                <div className="text-xs text-muted-foreground mt-0.5 peer-data-[state=checked]:text-foreground peer-data-[state=checked]:font-medium [&:has([data-state=checked])]:text-foreground [&:has([data-state=checked])]:font-medium">Tìm việc làm</div>
                               </div>
                             </label>
                           </div>
@@ -235,12 +279,29 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                             />
                             <label
                               htmlFor="signin-employer"
-                              className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
+                              className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 sm:p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
                             >
                               <Building2 className="mb-2 h-5 w-5 peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary" />
                               <div className="text-center">
-                                <div className="font-semibold text-sm">Nhà tuyển dụng</div>
-                                <div className="text-xs text-muted-foreground mt-0.5">Tuyển nhân tài</div>
+                                <div className="font-semibold text-sm peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary">Nhà tuyển dụng</div>
+                                <div className="text-xs text-muted-foreground mt-0.5 peer-data-[state=checked]:text-foreground peer-data-[state=checked]:font-medium [&:has([data-state=checked])]:text-foreground [&:has([data-state=checked])]:font-medium">Tuyển nhân tài</div>
+                              </div>
+                            </label>
+                          </div>
+                          <div>
+                            <RadioGroupItem
+                              value="GUEST"
+                              id="signin-guest"
+                              className="peer sr-only"
+                            />
+                            <label
+                              htmlFor="signin-guest"
+                              className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 sm:p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
+                            >
+                              <ShieldCheck className="mb-2 h-5 w-5 peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary" />
+                              <div className="text-center">
+                                <div className="font-semibold text-sm peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary">Khách</div>
+                                <div className="text-xs text-muted-foreground mt-0.5 peer-data-[state=checked]:text-foreground peer-data-[state=checked]:font-medium [&:has([data-state=checked])]:text-foreground [&:has([data-state=checked])]:font-medium">Tham quan</div>
                               </div>
                             </label>
                           </div>
@@ -255,7 +316,7 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                   control={signinForm.control}
                   name="email"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className={selectedRole === 'GUEST' ? 'hidden' : ''}>
                       <FormLabel>{t("auth.email")}</FormLabel>
                       <FormControl>
                         <div className="relative">
@@ -276,7 +337,7 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                   control={signinForm.control}
                   name="password"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className={selectedRole === 'GUEST' ? 'hidden' : ''}>
                       <FormLabel>{t("auth.password")}</FormLabel>
                       <FormControl>
                         <div className="relative">
@@ -305,40 +366,62 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                     </FormItem>
                   )}
                 />
-                <div className="flex items-center justify-between">
-                  <FormField
-                    control={signinForm.control}
-                    name="remember"
-                    render={({ field }) => (
-                      <div className="flex items-center gap-2">
-                        <Checkbox
-                          checked={!!field.value}
-                          onCheckedChange={(v) => field.onChange(Boolean(v))}
-                          id="remember"
-                        />
-                        <label
-                          htmlFor="remember"
-                          className="text-sm text-muted-foreground"
-                        >
-                          {t("auth.remember")}
-                        </label>
-                      </div>
-                    )}
-                  />
-                  <Button
+                
+                {/* Guest quick access button */}
+                {selectedRole === 'GUEST' && (
+                  <Button 
                     type="button"
-                    variant="ghost"
-                    className="h-auto p-0 text-sm"
-                    onClick={() =>
-                      toast.message(t("auth.forgot_password_toast"))
-                    }
+                    onClick={async () => {
+                      console.log('[GUEST BUTTON] Button clicked - calling onSignin directly');
+                      // Directly call onSignin with GUEST role data
+                      await onSignin({ role: 'GUEST' });
+                    }}
+                    className="w-full min-h-[48px] bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-semibold shadow-lg active:scale-95 transition-transform"
                   >
-                    {t("auth.forgot")}
+                    <ShieldCheck className="mr-2 h-5 w-5" />
+                    Truy cập nhanh với tư cách Khách
                   </Button>
-                </div>
-                <Button type="submit" className="w-full">
-                  {t("auth.signin")}
-                </Button>
+                )}
+                
+                {/* Regular login button for Candidate/Employer */}
+                {selectedRole !== 'GUEST' && (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <FormField
+                        control={signinForm.control}
+                        name="remember"
+                        render={({ field }) => (
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              checked={!!field.value}
+                              onCheckedChange={(v) => field.onChange(Boolean(v))}
+                              id="remember"
+                            />
+                            <label
+                              htmlFor="remember"
+                              className="text-sm text-muted-foreground"
+                            >
+                              {t("auth.remember")}
+                            </label>
+                          </div>
+                        )}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-auto p-0 text-sm"
+                        onClick={() =>
+                          toast.message(t("auth.forgot_password_toast"))
+                        }
+                      >
+                        {t("auth.forgot")}
+                      </Button>
+                    </div>
+                    <Button type="submit" className="w-full">
+                      {t("auth.signin")}
+                    </Button>
+                  </>
+                )}
               </form>
             </Form>
           </TabsContent>
@@ -435,7 +518,7 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                         <RadioGroup
                           onValueChange={field.onChange}
                           defaultValue={field.value}
-                          className="grid grid-cols-2 gap-4"
+                          className="grid grid-cols-1 sm:grid-cols-2 gap-4"
                         >
                           <div>
                             <RadioGroupItem
@@ -445,12 +528,12 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                             />
                             <label
                               htmlFor="candidate"
-                              className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
+                              className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 sm:p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
                             >
                               <UserCheck className="mb-3 h-6 w-6 peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary" />
                               <div className="text-center">
-                                <div className="font-semibold">Ứng viên</div>
-                                <div className="text-xs text-muted-foreground mt-1">Tìm kiếm công việc</div>
+                                <div className="font-semibold peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary">Ứng viên</div>
+                                <div className="text-xs text-muted-foreground mt-1 peer-data-[state=checked]:text-foreground peer-data-[state=checked]:font-medium [&:has([data-state=checked])]:text-foreground [&:has([data-state=checked])]:font-medium">Tìm kiếm công việc</div>
                               </div>
                             </label>
                           </div>
@@ -462,12 +545,12 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                             />
                             <label
                               htmlFor="employer"
-                              className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
+                              className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 sm:p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
                             >
                               <Building2 className="mb-3 h-6 w-6 peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary" />
                               <div className="text-center">
-                                <div className="font-semibold">Nhà tuyển dụng</div>
-                                <div className="text-xs text-muted-foreground mt-1">Tuyển dụng nhân tài</div>
+                                <div className="font-semibold peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary">Nhà tuyển dụng</div>
+                                <div className="text-xs text-muted-foreground mt-1 peer-data-[state=checked]:text-foreground peer-data-[state=checked]:font-medium [&:has([data-state=checked])]:text-foreground [&:has([data-state=checked])]:font-medium">Tuyển dụng nhân tài</div>
                               </div>
                             </label>
                           </div>
@@ -510,6 +593,46 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                 />
                 <Button type="submit" className="w-full">
                   {t("auth.create")}
+                </Button>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <div className="h-px flex-1 bg-border" /> {t("auth.or")}{" "}
+                  <div className="h-px flex-1 bg-border" />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    // Lưu role vào localStorage trước khi redirect Google OAuth
+                    const selectedRole = signupForm.getValues('role');
+                    localStorage.setItem('pending_oauth_role', selectedRole);
+                    // Redirect to Google OAuth
+                    window.location.href = '/api/auth/google';
+                  }}
+                >
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 24 24"
+                    className="mr-2 h-4 w-4"
+                  >
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.82-.07-1.64-.2-2.43H12v4.6h6.46a5.52 5.52 0 01-2.39 3.62v3h3.86c2.26-2.08 3.56-5.14 3.56-8.79z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.86-3c-1.07.72-2.44 1.15-4.09 1.15-3.14 0-5.8-2.12-6.75-4.98H1.26v3.13A12 12 0 0012 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.25 14.26A7.21 7.21 0 014.87 12c0-.78.13-1.54.38-2.26V6.61H1.26A12 12 0 000 12c0 1.93.46 3.76 1.26 5.39l4-3.13z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.76 0 3.35.61 4.6 1.8l3.45-3.45A11.94 11.94 0 0012 0 12 12 0 001.26 6.61l3.99 3.13C6.2 6.88 8.86 4.75 12 4.75z"
+                    />
+                  </svg>
+                  {t("auth.google")}
                 </Button>
               </form>
             </Form>
@@ -580,8 +703,8 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                             <FormControl>
                               <RadioGroup
                                 onValueChange={field.onChange}
-                                defaultValue={field.value}
-                                className="grid grid-cols-2 gap-3"
+                                value={field.value}
+                                className="grid grid-cols-1 sm:grid-cols-3 gap-3"
                               >
                                 <div>
                                   <RadioGroupItem
@@ -591,12 +714,12 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                                   />
                                   <label
                                     htmlFor="page-signin-candidate"
-                                    className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
+                                    className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 sm:p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
                                   >
                                     <UserCheck className="mb-2 h-5 w-5 peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary" />
                                     <div className="text-center">
-                                      <div className="font-semibold text-sm">Ứng viên</div>
-                                      <div className="text-xs text-muted-foreground mt-0.5">Tìm việc làm</div>
+                                      <div className="font-semibold text-sm peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary">Ứng viên</div>
+                                      <div className="text-xs text-muted-foreground mt-0.5 peer-data-[state=checked]:text-foreground peer-data-[state=checked]:font-medium [&:has([data-state=checked])]:text-foreground [&:has([data-state=checked])]:font-medium">Tìm việc làm</div>
                                     </div>
                                   </label>
                                 </div>
@@ -608,12 +731,29 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                                   />
                                   <label
                                     htmlFor="page-signin-employer"
-                                    className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
+                                    className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 sm:p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
                                   >
                                     <Building2 className="mb-2 h-5 w-5 peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary" />
                                     <div className="text-center">
-                                      <div className="font-semibold text-sm">Nhà tuyển dụng</div>
-                                      <div className="text-xs text-muted-foreground mt-0.5">Tuyển nhân tài</div>
+                                      <div className="font-semibold text-sm peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary">Nhà tuyển dụng</div>
+                                      <div className="text-xs text-muted-foreground mt-0.5 peer-data-[state=checked]:text-foreground peer-data-[state=checked]:font-medium [&:has([data-state=checked])]:text-foreground [&:has([data-state=checked])]:font-medium">Tuyển nhân tài</div>
+                                    </div>
+                                  </label>
+                                </div>
+                                <div>
+                                  <RadioGroupItem
+                                    value="GUEST"
+                                    id="page-signin-guest"
+                                    className="peer sr-only"
+                                  />
+                                  <label
+                                    htmlFor="page-signin-guest"
+                                    className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 sm:p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
+                                  >
+                                    <ShieldCheck className="mb-2 h-5 w-5 peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary" />
+                                    <div className="text-center">
+                                      <div className="font-semibold text-sm peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary">Khách</div>
+                                      <div className="text-xs text-muted-foreground mt-0.5 peer-data-[state=checked]:text-foreground peer-data-[state=checked]:font-medium [&:has([data-state=checked])]:text-foreground [&:has([data-state=checked])]:font-medium">Tham quan</div>
                                     </div>
                                   </label>
                                 </div>
@@ -628,7 +768,7 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                         control={signinForm.control}
                         name="email"
                         render={({ field }) => (
-                          <FormItem>
+                          <FormItem className={selectedRole === 'GUEST' ? 'hidden' : ''}>
                             <FormLabel>{t("auth.email")}</FormLabel>
                             <FormControl>
                               <div className="relative">
@@ -649,7 +789,7 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                         control={signinForm.control}
                         name="password"
                         render={({ field }) => (
-                          <FormItem>
+                          <FormItem className={selectedRole === 'GUEST' ? 'hidden' : ''}>
                             <FormLabel>{t("auth.password")}</FormLabel>
                             <FormControl>
                               <div className="relative">
@@ -678,42 +818,64 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                           </FormItem>
                         )}
                       />
-                      <div className="flex items-center justify-between">
-                        <FormField
-                          control={signinForm.control}
-                          name="remember"
-                          render={({ field }) => (
-                            <div className="flex items-center gap-2">
-                              <Checkbox
-                                checked={!!field.value}
-                                onCheckedChange={(v) =>
-                                  field.onChange(Boolean(v))
-                                }
-                                id="remember"
-                              />
-                              <label
-                                htmlFor="remember"
-                                className="text-sm text-muted-foreground"
-                              >
-                                {t("auth.remember")}
-                              </label>
-                            </div>
-                          )}
-                        />
-                        <Button
+                      
+                      {/* Guest quick access button */}
+                      {selectedRole === 'GUEST' && (
+                        <Button 
                           type="button"
-                          variant="ghost"
-                          className="h-auto p-0 text-sm"
-                          onClick={() =>
-                            toast.message(t("auth.forgot_password_toast"))
-                          }
+                          onClick={async () => {
+                            console.log('[GUEST BUTTON] Button clicked (page version) - calling onSignin directly');
+                            // Directly call onSignin with GUEST role data
+                            await onSignin({ role: 'GUEST' });
+                          }}
+                          className="w-full min-h-[48px] bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-semibold shadow-lg active:scale-95 transition-transform"
                         >
-                          {t("auth.forgot")}
+                          <ShieldCheck className="mr-2 h-5 w-5" />
+                          Truy cập nhanh với tư cách Khách
                         </Button>
-                      </div>
-                      <Button type="submit" className="w-full">
-                        {t("auth.signin")}
-                      </Button>
+                      )}
+                      
+                      {/* Regular login button for Candidate/Employer */}
+                      {selectedRole !== 'GUEST' && (
+                        <>
+                          <div className="flex items-center justify-between">
+                            <FormField
+                              control={signinForm.control}
+                              name="remember"
+                              render={({ field }) => (
+                                <div className="flex items-center gap-2">
+                                  <Checkbox
+                                    checked={!!field.value}
+                                    onCheckedChange={(v) =>
+                                      field.onChange(Boolean(v))
+                                    }
+                                    id="remember"
+                                  />
+                                  <label
+                                    htmlFor="remember"
+                                    className="text-sm text-muted-foreground"
+                                  >
+                                    {t("auth.remember")}
+                                  </label>
+                                </div>
+                              )}
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className="h-auto p-0 text-sm"
+                              onClick={() =>
+                                toast.message(t("auth.forgot_password_toast"))
+                              }
+                            >
+                              {t("auth.forgot")}
+                            </Button>
+                          </div>
+                          <Button type="submit" className="w-full">
+                            {t("auth.signin")}
+                          </Button>
+                        </>
+                      )}
                       <div className="flex items-center gap-3 text-xs text-muted-foreground">
                         <div className="h-px flex-1 bg-border" /> {t("auth.or")}{" "}
                         <div className="h-px flex-1 bg-border" />
@@ -723,11 +885,12 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                         variant="outline"
                         className="w-full"
                         onClick={() => {
-                          // Lưu role vào localStorage trước khi redirect Google OAuth
+                          // Get selected role and redirect to appropriate Google OAuth endpoint
                           const selectedRole = signinForm.getValues('role');
-                          localStorage.setItem('pending_oauth_role', selectedRole);
-                          // Redirect to Google OAuth
-                          window.location.href = '/api/auth/google';
+                          const oauthEndpoint = selectedRole === 'EMPLOYER' 
+                            ? '/api/auth/google/employer' 
+                            : '/api/auth/google/candidate';
+                          window.location.href = oauthEndpoint;
                         }}
                       >
                         <svg
@@ -784,7 +947,7 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                               <RadioGroup
                                 onValueChange={field.onChange}
                                 defaultValue={field.value}
-                                className="grid grid-cols-2 gap-4"
+                                className="grid grid-cols-1 sm:grid-cols-2 gap-4"
                               >
                                 <div>
                                   <RadioGroupItem
@@ -794,12 +957,12 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                                   />
                                   <label
                                     htmlFor="page-signup-candidate"
-                                    className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
+                                    className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 sm:p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
                                   >
                                     <UserCheck className="mb-3 h-6 w-6 peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary" />
                                     <div className="text-center">
-                                      <div className="font-semibold">Ứng viên</div>
-                                      <div className="text-xs text-muted-foreground mt-1">Tìm kiếm công việc</div>
+                                      <div className="font-semibold peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary">Ứng viên</div>
+                                      <div className="text-xs text-muted-foreground mt-1 peer-data-[state=checked]:text-foreground peer-data-[state=checked]:font-medium [&:has([data-state=checked])]:text-foreground [&:has([data-state=checked])]:font-medium">Tìm kiếm công việc</div>
                                     </div>
                                   </label>
                                 </div>
@@ -811,12 +974,12 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                                   />
                                   <label
                                     htmlFor="page-signup-employer"
-                                    className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
+                                    className="flex flex-col items-center justify-between rounded-lg border-2 border-muted bg-popover p-3 sm:p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:shadow-md [&:has([data-state=checked])]:border-primary [&:has([data-state=checked])]:bg-primary/10 cursor-pointer transition-all"
                                   >
                                     <Building2 className="mb-3 h-6 w-6 peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary" />
                                     <div className="text-center">
-                                      <div className="font-semibold">Nhà tuyển dụng</div>
-                                      <div className="text-xs text-muted-foreground mt-1">Tuyển dụng nhân tài</div>
+                                      <div className="font-semibold peer-data-[state=checked]:text-primary [&:has([data-state=checked])]:text-primary">Nhà tuyển dụng</div>
+                                      <div className="text-xs text-muted-foreground mt-1 peer-data-[state=checked]:text-foreground peer-data-[state=checked]:font-medium [&:has([data-state=checked])]:text-foreground [&:has([data-state=checked])]:font-medium">Tuyển dụng nhân tài</div>
                                     </div>
                                   </label>
                                 </div>
@@ -934,8 +1097,49 @@ export default function Auth({ onAuthSuccess }: AuthProps) {
                       <Button type="submit" className="w-full">
                         {t("auth.create")}
                       </Button>
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                        <div className="h-px flex-1 bg-border" /> {t("auth.or")}{' '}
+                        <div className="h-px flex-1 bg-border" />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => {
+                          // Get selected role and redirect to appropriate Google OAuth endpoint
+                          const selectedRole = signupForm.getValues('role');
+                          const oauthEndpoint = selectedRole === 'EMPLOYER' 
+                            ? '/api/auth/google/employer' 
+                            : '/api/auth/google/candidate';
+                          window.location.href = oauthEndpoint;
+                        }}
+                      >
+                        <svg
+                          aria-hidden
+                          viewBox="0 0 24 24"
+                          className="mr-2 h-4 w-4"
+                        >
+                          <path
+                            fill="#4285F4"
+                            d="M23.49 12.27c0-.82-.07-1.64-.2-2.43H12v4.6h6.46a5.52 5.52 0 01-2.39 3.62v3h3.86c2.26-2.08 3.56-5.14 3.56-8.79z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.86-3c-1.07.72-2.44 1.15-4.09 1.15-3.14 0-5.8-2.12-6.75-4.98H1.26v3.13A12 12 0 0012 24z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M5.25 14.26A7.21 7.21 0 014.87 12c0-.78.13-1.54.38-2.26V6.61H1.26A12 12 0 000 12c0 1.93.46 3.76 1.26 5.39l4-3.13z"
+                          />
+                          <path
+                            fill="#EA4335"
+                            d="M12 4.75c1.76 0 3.35.61 4.6 1.8l3.45-3.45A11.94 11.94 0 0012 0 12 12 0 001.26 6.61l3.99 3.13C6.2 6.88 8.86 4.75 12 4.75z"
+                          />
+                        </svg>
+                        {t("auth.google")}
+                      </Button>
                       <p className="text-center text-sm text-muted-foreground">
-                        {t("auth.haveAccount")}{" "}
+                        {t("auth.haveAccount")}{' '}
                         <Link
                           to="/auth?tab=signin"
                           className="font-medium text-primary"

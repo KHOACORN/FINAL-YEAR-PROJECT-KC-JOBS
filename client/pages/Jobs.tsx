@@ -49,6 +49,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Upload, X } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/components/AuthProvider";
 
 // Type definitions
 interface Job {
@@ -64,6 +65,7 @@ interface Job {
   salary: string;
   posted: string;
   logo: string;
+  imageUrl: string | null;
   description: string;
   skills: string[];
 }
@@ -108,6 +110,7 @@ const formatJob = (apiJob: any): Job => {
     salary: formatSalary(),
     posted: formatPosted(),
     logo: apiJob.company.logoUrl || `https://api.dicebear.com/7.x/shapes/svg?seed=${apiJob.company.name}&backgroundColor=4f46e5`,
+    imageUrl: apiJob.imageUrl || null,
     description: apiJob.description,
     skills: apiJob.skills.map((s: any) => s.name)
   };
@@ -115,6 +118,7 @@ const formatJob = (apiJob: any): Job => {
 
 export default function Jobs() {
   const { t } = useTranslation();
+  const { user: authUser, token } = useAuth();
   const [searchParams] = useSearchParams();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
@@ -124,69 +128,22 @@ export default function Jobs() {
     location: searchParams.get("l") || "",
     jobType: "all",
   });
+  
+  // Add state for saved jobs
+  const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
 
-  // Add state for job images
-  const [jobImages, setJobImages] = useState<Record<string, string | null>>({});
 
-  // Load job images from localStorage on mount
-  useEffect(() => {
-    const storedJobImages = localStorage.getItem('jobImages');
-    if (storedJobImages) {
-      try {
-        setJobImages(JSON.parse(storedJobImages));
-      } catch (e) {
-        console.error('Error parsing job images from localStorage:', e);
-      }
-    }
-  }, []);
-
-  // Function to handle job image upload
-  const handleJobImageUpload = (jobId: string, event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) { // 2MB limit
-        toast.error("Kích thước file không được vượt quá 2MB!");
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const result = e.target?.result as string;
-        // Update state
-        const newJobImages = {
-          ...jobImages,
-          [jobId]: result
-        };
-        setJobImages(newJobImages);
-        // Save to localStorage
-        localStorage.setItem('jobImages', JSON.stringify(newJobImages));
-        toast.success(`Ảnh công việc đã được cập nhật!`);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  // Function to remove job image
-  const removeJobImage = (jobId: string) => {
-    const newJobImages = {
-      ...jobImages,
-      [jobId]: null
-    };
-    setJobImages(newJobImages);
-    localStorage.setItem('jobImages', JSON.stringify(newJobImages));
-    toast.success(`Ảnh công việc đã được xóa!`);
-  };
 
   const CompanyLogo = ({ job }: { job: Job }) => {
-    // Load company image from localStorage using company name as key
+    // Load company image from localStorage using company ID as key
     const [companyImage, setCompanyImage] = useState<string | null>(null);
     
     useEffect(() => {
-      const storedImage = localStorage.getItem(`companyImage_${job.company.name}`);
+      const storedImage = localStorage.getItem(`companyImage_${job.company.id}`);
       if (storedImage) {
         setCompanyImage(storedImage);
       }
-    }, [job.company.name]);
+    }, [job.company.id]);
 
     const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
@@ -201,15 +158,8 @@ export default function Jobs() {
           const result = e.target?.result as string;
           // Update state
           setCompanyImage(result);
-          // Save to localStorage using company name as key
-          localStorage.setItem(`companyImage_${job.company.name}`, result);
-          // Also update jobImages for consistency
-          const newJobImages = {
-            ...jobImages,
-            [job.id]: result
-          };
-          setJobImages(newJobImages);
-          localStorage.setItem('jobImages', JSON.stringify(newJobImages));
+          // Save to localStorage using company ID as key instead of name
+          localStorage.setItem(`companyImage_${job.company.id}`, result);
           toast.success(`Ảnh công ty đã được cập nhật!`);
         };
         reader.readAsDataURL(file);
@@ -218,15 +168,8 @@ export default function Jobs() {
 
     const removeImage = () => {
       setCompanyImage(null);
-      // Remove from localStorage using company name as key
-      localStorage.removeItem(`companyImage_${job.company.name}`);
-      // Also update jobImages for consistency
-      const newJobImages = {
-        ...jobImages,
-        [job.id]: null
-      };
-      setJobImages(newJobImages);
-      localStorage.setItem('jobImages', JSON.stringify(newJobImages));
+      // Remove from localStorage using company ID as key
+      localStorage.removeItem(`companyImage_${job.company.id}`);
       toast.success(`Ảnh công ty đã được xóa!`);
     };
 
@@ -234,7 +177,7 @@ export default function Jobs() {
       <div className="relative group">
         <Avatar className="h-14 w-14 rounded-xl shadow-md ring-2 ring-primary/10 border border-slate-200/50 dark:border-slate-700">
           <AvatarImage 
-            src={companyImage || jobImages[job.id] || job.logo} 
+            src={job.imageUrl || companyImage || job.logo} 
             alt={job.company.name} 
             className="object-cover rounded-xl" 
           />
@@ -303,6 +246,93 @@ export default function Jobs() {
     fetchJobs();
   }, [filters]);
 
+  // Load saved jobs on mount
+  useEffect(() => {
+    const fetchSavedJobs = async () => {
+      if (!token) return;
+      
+      try {
+        const response = await fetch('/api/user/saved-jobs', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          const savedJobIds = new Set<string>(data.data.map((job: any) => job.id));
+          setSavedJobs(savedJobIds);
+        }
+      } catch (error) {
+        console.error('Error fetching saved jobs:', error);
+      }
+    };
+    
+    fetchSavedJobs();
+  }, [token]);
+  
+  // Function to save a job
+  const handleSaveJob = async (jobId: string) => {
+    if (!token) {
+      toast.error('Vui lòng đăng nhập để lưu công việc');
+      return;
+    }
+    
+    try {
+      const response = await fetch('/api/user/saved-jobs', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ jobId }),
+      });
+      
+      if (response.ok) {
+        setSavedJobs(prev => new Set(prev).add(jobId));
+        toast.success('Đã lưu công việc');
+      } else {
+        const errorData = await response.json();
+        toast.error(errorData.error || 'Không thể lưu công việc');
+      }
+    } catch (error) {
+      console.error('Error saving job:', error);
+      toast.error('Không thể lưu công việc');
+    }
+  };
+  
+  // Function to unsave a job
+  const handleUnsaveJob = async (jobId: string) => {
+    if (!token) {
+      toast.error('Vui lòng đăng nhập để bỏ lưu công việc');
+      return;
+    }
+    
+    try {
+      const response = await fetch(`/api/user/saved-jobs/${jobId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+      
+      if (response.ok) {
+        setSavedJobs(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(jobId);
+          return newSet;
+        });
+        toast.success('Đã bỏ lưu công việc');
+      } else {
+        const errorData = await response.json();
+        toast.error(errorData.error || 'Không thể bỏ lưu công việc');
+      }
+    } catch (error) {
+      console.error('Error unsaving job:', error);
+      toast.error('Không thể bỏ lưu công việc');
+    }
+  };
+  
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
       <div className="container py-8">
@@ -348,26 +378,47 @@ export default function Jobs() {
                 value={filters.jobType} 
                 onValueChange={(value) => setFilters({...filters, jobType: value})}
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder={t("jobs.job_type", "Loại công việc")} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t('jobs.job_type.all', 'Tất cả')}</SelectItem>
-                  <SelectItem value="full-time">{t('jobs.job_type.full_time', 'Toàn thời gian')}</SelectItem>
-                  <SelectItem value="part-time">{t('jobs.job_type.part_time', 'Bán thời gian')}</SelectItem>
-                  <SelectItem value="internship">{t('jobs.job_type.internship', 'Thực tập')}</SelectItem>
-                  <SelectItem value="remote">{t('jobs.job_type.remote', 'Từ xa')}</SelectItem>
+                  <SelectItem value="full-time">
+                    <div className="flex items-center">
+                      <span className="md:hidden">{t("jobs.job_type.full_time_short", "Toàn TG")}</span>
+                      <span className="hidden md:inline">{t("jobs.job_type.full_time", "Toàn thời gian")}</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="part-time">
+                    <div className="flex items-center">
+                      <span className="md:hidden">{t("jobs.job_type.part_time_short", "Bán TG")}</span>
+                      <span className="hidden md:inline">{t("jobs.job_type.part_time", "Bán thời gian")}</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="internship">
+                    <div className="flex items-center">
+                      <span className="md:hidden">{t("jobs.job_type.internship_short", "Thực tập")}</span>
+                      <span className="hidden md:inline">{t("jobs.job_type.internship", "Thực tập sinh")}</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="remote">
+                    <div className="flex items-center">
+                      <span className="md:hidden">{t("jobs.job_type.remote_short", "Từ xa")}</span>
+                      <span className="hidden md:inline">{t("jobs.job_type.remote", "Làm từ xa")}</span>
+                    </div>
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <Sheet>
               <SheetTrigger asChild>
-                <Button variant="outline" className="md:w-auto">
+                <Button variant="outline" className="md:w-auto w-full">
                   <Filter className="h-4 w-4 mr-2" />
-                  {t("jobs.advanced_filter", "Bộ lọc nâng cao")}
+                  <span className="md:inline hidden">{t("jobs.advanced_filter", "Bộ lọc nâng cao")}</span>
+                  <span className="md:hidden inline">{t("jobs.advanced_filter", "Bộ lọc")}</span>
                 </Button>
               </SheetTrigger>
-              <SheetContent>
+              <SheetContent side="right" className="w-[300px] sm:w-[400px]">
                 <SheetHeader>
                   <SheetTitle>{t('jobs.advanced_filter', 'Bộ lọc nâng cao')}</SheetTitle>
                   <SheetDescription>
@@ -378,19 +429,19 @@ export default function Jobs() {
                   <div className="space-y-2">
                     <h4 className="text-sm font-medium">{t('jobs.filter.salary', 'Mức lương')}</h4>
                     <div className="grid grid-cols-2 gap-2">
-                      <Button variant="outline" size="sm">Dưới 15M</Button>
-                      <Button variant="outline" size="sm">15M - 25M</Button>
-                      <Button variant="outline" size="sm">25M - 40M</Button>
-                      <Button variant="outline" size="sm">Trên 40M</Button>
+                      <Button variant="outline" size="sm" className="text-xs">{t('jobs.filter.salary_ranges.under_15m', 'Dưới 15M')}</Button>
+                      <Button variant="outline" size="sm" className="text-xs">{t('jobs.filter.salary_ranges.15m_25m', '15M - 25M')}</Button>
+                      <Button variant="outline" size="sm" className="text-xs">{t('jobs.filter.salary_ranges.25m_40m', '25M - 40M')}</Button>
+                      <Button variant="outline" size="sm" className="text-xs">{t('jobs.filter.salary_ranges.above_40m', 'Trên 40M')}</Button>
                     </div>
                   </div>
                   <div className="space-y-2">
                     <h4 className="text-sm font-medium">{t('jobs.filter.experience', 'Kinh nghiệm')}</h4>
                     <div className="grid grid-cols-2 gap-2">
-                      <Button variant="outline" size="sm">Mới tốt nghiệp</Button>
-                      <Button variant="outline" size="sm">1-3 năm</Button>
-                      <Button variant="outline" size="sm">3-5 năm</Button>
-                      <Button variant="outline" size="sm">5+ năm</Button>
+                      <Button variant="outline" size="sm" className="text-xs whitespace-nowrap">{t('jobs.filter.experience_levels.fresh', 'Mới TN')}</Button>
+                      <Button variant="outline" size="sm" className="text-xs whitespace-nowrap">{t('jobs.filter.experience_levels.1_3_years', '1-3 năm')}</Button>
+                      <Button variant="outline" size="sm" className="text-xs whitespace-nowrap">{t('jobs.filter.experience_levels.3_5_years', '3-5 năm')}</Button>
+                      <Button variant="outline" size="sm" className="text-xs whitespace-nowrap">{t('jobs.filter.experience_levels.5_plus_years', '5+ năm')}</Button>
                     </div>
                   </div>
                 </div>
@@ -407,7 +458,7 @@ export default function Jobs() {
         {loading && (
           <div className="flex justify-center items-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <span className="ml-2 text-muted-foreground">Đang tải...</span>
+            <span className="ml-2 text-muted-foreground">{t('jobs.loading', 'Đang tải...')}</span>
           </div>
         )}
 
@@ -419,7 +470,7 @@ export default function Jobs() {
             </div>
             <h3 className="text-lg font-medium text-destructive">{error}</h3>
             <Button className="mt-4" onClick={() => window.location.reload()}>
-              Thử lại
+              {t('jobs.retry', 'Thử lại')}
             </Button>
           </div>
         )}
@@ -436,60 +487,72 @@ export default function Jobs() {
                   transition={{ duration: 0.3, delay: index * 0.05 }}
                 >
                   <Card className="overflow-hidden hover:shadow-lg transition-all duration-300 border border-slate-200/50 hover:border-slate-200/70 dark:border-slate-700 dark:hover:border-slate-600">
-                    <CardHeader className="flex flex-row items-center gap-4 pb-2">
+                    <CardHeader className="flex flex-row items-start gap-3 pb-2">
                       <CompanyLogo job={job} />
-                      <div className="flex-1">
-                        <CardTitle className="text-xl hover:text-primary transition-colors">
+                      <div className="flex-1 min-w-0">
+                        <CardTitle className="text-lg sm:text-xl hover:text-primary transition-colors truncate">
                           <Link to={`/jobs/${job.id}`}>{job.title}</Link>
                         </CardTitle>
-                        <CardDescription className="flex items-center gap-1">
-                          <Building className="h-3 w-3" />
-                          {job.company.name}
+                        <CardDescription className="flex items-center gap-1 text-sm truncate">
+                          <Building className="h-3 w-3 flex-shrink-0" />
+                          <span className="truncate">{job.company.name}</span>
                         </CardDescription>
                       </div>
                       <div className="flex flex-col items-end gap-1">
-                        <Badge variant={job.type === 'full-time' ? 'default' : job.type === 'part-time' ? 'secondary' : 'outline'} className="ml-auto">
+                        <Badge variant={job.type === 'full-time' ? 'default' : job.type === 'part-time' ? 'secondary' : 'outline'} className="ml-auto text-xs whitespace-nowrap">
                           {t(`jobs.job_type.${job.type.replace('-', '_')}`)}
                         </Badge>
-                        <span className="text-sm text-muted-foreground flex items-center">
-                          <Clock className="h-3 w-3 mr-1" /> {job.posted}
+                        <span className="text-xs sm:text-sm text-muted-foreground flex items-center whitespace-nowrap">
+                          <Clock className="h-3 w-3 mr-1 flex-shrink-0" /> 
+                          <span className="truncate">{job.posted}</span>
                         </span>
                       </div>
                     </CardHeader>
                     <CardContent className="pb-2">
-                      <div className="flex items-center gap-4 text-sm text-muted-foreground mb-3">
-                        <div className="flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5" />
-                          {job.location}
+                      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mb-3">
+                        <div className="flex items-center gap-1 min-w-0">
+                          <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
+                          <span className="truncate">{job.location}</span>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <DollarSign className="h-3.5 w-3.5" />
-                          {job.salary}
+                        <div className="flex items-center gap-1 min-w-0">
+                          <DollarSign className="h-3.5 w-3.5 flex-shrink-0" />
+                          <span className="truncate">{job.salary}</span>
                         </div>
                       </div>
                       <p className="text-sm line-clamp-2">{job.description}</p>
                       <div className="flex flex-wrap gap-1.5 mt-3">
                         {job.skills.map((skill, i) => (
-                          <Badge key={i} variant="secondary" className="bg-secondary/30 hover:bg-secondary/50 transition-colors">
+                          <Badge key={i} variant="secondary" className="bg-secondary/30 hover:bg-secondary/50 transition-colors text-xs">
                             {skill}
                           </Badge>
                         ))}
                       </div>
                     </CardContent>
                     <CardFooter className="flex justify-between pt-2">
-                      <Button variant="outline" size="sm" asChild className="hover:bg-primary hover:text-primary-foreground transition-colors">
-                        <Link to={`/jobs/${job.id}`}>Xem chi tiết</Link>
+                      <Button variant="outline" size="sm" asChild className="hover:bg-primary hover:text-primary-foreground transition-colors text-sm">
+                        <Link to={`/jobs/${job.id}`}>{t('jobs.view_detail', 'Xem chi tiết')}</Link>
                       </Button>
-                      <div className="flex gap-2">
+                      <div className="flex gap-1">
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 hover:text-primary transition-colors">
-                                <BookmarkPlus className="h-4 w-4" />
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 hover:text-primary transition-colors"
+                                onClick={() => {
+                                  if (savedJobs.has(job.id)) {
+                                    handleUnsaveJob(job.id);
+                                  } else {
+                                    handleSaveJob(job.id);
+                                  }
+                                }}
+                              >
+                                <BookmarkPlus className={`h-4 w-4 ${savedJobs.has(job.id) ? 'fill-primary text-primary' : ''}`} />
                               </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                              <p>{t('jobs.save_job', 'Lưu công việc')}</p>
+                              <p>{savedJobs.has(job.id) ? t('jobs.unsave_job', 'Bỏ lưu công việc') : t('jobs.save_job', 'Lưu công việc')}</p>
                             </TooltipContent>
                           </Tooltip>
                         </TooltipProvider>

@@ -1,10 +1,10 @@
-// API Base URL
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+// API Base URL - Use relative path to avoid CORS issues
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 // Get token from localStorage
 const getToken = () => localStorage.getItem('token');
 
-// Base fetch wrapper
+// Base fetch wrapper with enhanced mobile compatibility and error handling
 async function apiFetch<T>(
   endpoint: string,
   options: RequestInit = {}
@@ -20,17 +20,37 @@ async function apiFetch<T>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  // Add mobile compatibility settings
+  const fetchOptions: RequestInit = {
     ...options,
     headers,
-  });
+    mode: 'cors',
+    cache: 'no-cache',
+    credentials: 'include',
+    redirect: 'follow',
+    // Add mobile-specific settings
+    referrerPolicy: 'no-referrer',
+    integrity: '',
+  };
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: 'Request failed' }));
-    throw new Error(error.error || `HTTP ${response.status}`);
+  try {
+    const response = await fetch(`${API_URL}${endpoint}`, fetchOptions);
+    
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: 'Request failed' }));
+      throw new Error(error.error || `HTTP ${response.status}`);
+    }
+    
+    return response.json();
+  } catch (error) {
+    // Handle network errors more gracefully
+    if (error instanceof TypeError) {
+      if (error.message.includes('fetch') || error.message.includes('ERR_BLOCKED_BY_CLIENT')) {
+        throw new Error('Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng, tắt các tiện ích chặn quảng cáo và thử lại.');
+      }
+    }
+    throw error;
   }
-
-  return response.json();
 }
 
 // ==================== AUTH API ====================
@@ -55,7 +75,10 @@ export const authApi = {
 // ==================== USER PROFILE API ====================
 export const userApi = {
   // Lấy profile của user hiện tại
-  getProfile: () => apiFetch<{ data: any }>('/user/profile'),
+  getProfile: () => apiFetch<{ data: any }>('/user/profile').catch(error => {
+    console.error('Profile API error:', error);
+    throw error;
+  }),
   
   // Cập nhật profile
   updateProfile: async (data: any, avatarFile?: File) => {
@@ -72,10 +95,19 @@ export const userApi = {
       formData.append('avatar', avatarFile);
     }
     
+    // Add mobile compatibility settings
     const response = await fetch(`${API_URL}/user/profile`, {
       method: 'PUT',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
+      mode: 'cors',
+      cache: 'no-cache',
+      credentials: 'include',
+      redirect: 'follow',
+      referrerPolicy: 'no-referrer',
+    }).catch(error => {
+      console.error('Profile update network error:', error);
+      throw new Error('Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.');
     });
     
     if (!response.ok) {
@@ -87,21 +119,36 @@ export const userApi = {
   },
   
   // Lấy danh sách companies của user
-  getUserCompanies: () => apiFetch<{ companies: any[] }>('/user/companies'),
+  getUserCompanies: () => apiFetch<{ companies: any[] }>('/user/companies').catch(error => {
+    console.error('Companies API error:', error);
+    throw error;
+  }),
   
   // Lấy danh sách skills của user
-  getMySkills: () => apiFetch<{ data: any[] }>('/user/skills'),
+  getMySkills: () => apiFetch<{ data: any[] }>('/user/skills').catch(error => {
+    console.error('Skills API error:', error);
+    return { data: [] }; // Return empty array as fallback
+  }),
   
   // Thêm skill cho user
   addSkill: (data: { skillId: string; proficiency?: number; yearsOfExperience?: number }) =>
-    apiFetch('/user/skills', { method: 'POST', body: JSON.stringify(data) }),
+    apiFetch('/user/skills', { method: 'POST', body: JSON.stringify(data) }).catch(error => {
+      console.error('Add skill API error:', error);
+      throw error;
+    }),
   
   // Xóa skill
   deleteSkill: (skillId: string) => 
-    apiFetch(`/user/skills/${skillId}`, { method: 'DELETE' }),
+    apiFetch(`/user/skills/${skillId}`, { method: 'DELETE' }).catch(error => {
+      console.error('Delete skill API error:', error);
+      throw error;
+    }),
   
   // Lấy danh sách CV
-  getMyCVs: () => apiFetch<{ data: any[] }>('/user/cvs'),
+  getMyCVs: () => apiFetch<{ data: any[] }>('/user/cvs').catch(error => {
+    console.error('CVs API error:', error);
+    return { data: [] }; // Return empty array as fallback
+  }),
   
   // Upload CV
   uploadCV: async (file: File) => {
@@ -109,10 +156,19 @@ export const userApi = {
     const formData = new FormData();
     formData.append('cv', file);
     
+    // Add mobile compatibility settings
     const response = await fetch(`${API_URL}/user/cvs`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
+      mode: 'cors',
+      cache: 'no-cache',
+      credentials: 'include',
+      redirect: 'follow',
+      referrerPolicy: 'no-referrer',
+    }).catch(error => {
+      console.error('CV upload network error:', error);
+      throw new Error('Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.');
     });
     
     if (!response.ok) {
@@ -125,11 +181,17 @@ export const userApi = {
   
   // Xóa CV
   deleteCV: (cvId: string) => 
-    apiFetch(`/user/cvs/${cvId}`, { method: 'DELETE' }),
+    apiFetch(`/user/cvs/${cvId}`, { method: 'DELETE' }).catch(error => {
+      console.error('Delete CV API error:', error);
+      throw error;
+    }),
   
   // Get user by ID
   getById: (id: string) =>
-    apiFetch<{ user: any }>(`/users/${id}`),
+    apiFetch<{ user: any }>(`/users/${id}`).catch(error => {
+      console.error('Get user API error:', error);
+      throw error;
+    }),
 };
 
 // ==================== JOBS API ====================
@@ -155,6 +217,62 @@ export const jobsApi = {
     apiFetch(`/jobs/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 
   delete: (id: string) => apiFetch(`/jobs/${id}`, { method: 'DELETE' }),
+  
+  // Upload job image
+  uploadJobImage: async (jobId: string, imageFile: File) => {
+    const token = getToken();
+    const formData = new FormData();
+    formData.append('image', imageFile);
+    
+    const response = await fetch(`${API_URL}/jobs/${jobId}/image`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+      mode: 'cors',
+      cache: 'no-cache',
+      credentials: 'include',
+      redirect: 'follow',
+      referrerPolicy: 'no-referrer',
+    }).catch(error => {
+      console.error('Job image upload network error:', error);
+      throw new Error('Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.');
+    });
+    
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: 'Upload failed' }));
+      throw new Error(error.error || `HTTP ${response.status}`);
+    }
+    
+    return response.json();
+  },
+  
+  // Upload job image for new job (temporary upload before job creation)
+  uploadJobImageForNew: async (imageFile: File) => {
+    const token = getToken();
+    const formData = new FormData();
+    formData.append('image', imageFile);
+    
+    const response = await fetch(`${API_URL}/jobs/temp-image`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+      mode: 'cors',
+      cache: 'no-cache',
+      credentials: 'include',
+      redirect: 'follow',
+      referrerPolicy: 'no-referrer',
+    }).catch(error => {
+      console.error('Job image upload network error:', error);
+      throw new Error('Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.');
+    });
+    
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: 'Upload failed' }));
+      throw new Error(error.error || `HTTP ${response.status}`);
+    }
+    
+    return response.json();
+  },
 };
 
 // ==================== COMPANIES API ====================
@@ -200,18 +318,33 @@ export const applicationsApi = {
 export const skillsApi = {
   getAll: (params?: { category?: string; search?: string }) => {
     const query = new URLSearchParams(params as any).toString();
-    return apiFetch<{ skills: any[] }>(`/skills?${query}`);
+    return apiFetch<{ data: any[] }>(`/skills?${query}`).catch(error => {
+      console.error('Skills getAll API error:', error);
+      return { data: [] }; // Return empty array as fallback
+    });
   },
 
-  getById: (id: string) => apiFetch<{ skill: any }>(`/skills/${id}`),
+  getById: (id: string) => apiFetch<{ data: any }>(`/skills/${id}`).catch(error => {
+      console.error('Skills getById API error:', error);
+      throw error;
+  }),
 
   create: (data: { name: string; category?: string; description?: string }) =>
-    apiFetch('/skills', { method: 'POST', body: JSON.stringify(data) }),
+    apiFetch('/skills', { method: 'POST', body: JSON.stringify(data) }).catch(error => {
+      console.error('Skills create API error:', error);
+      throw error;
+    }),
 
   update: (id: string, data: any) =>
-    apiFetch(`/skills/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    apiFetch(`/skills/${id}`, { method: 'PUT', body: JSON.stringify(data) }).catch(error => {
+      console.error('Skills update API error:', error);
+      throw error;
+    }),
 
-  delete: (id: string) => apiFetch(`/skills/${id}`, { method: 'DELETE' }),
+  delete: (id: string) => apiFetch(`/skills/${id}`, { method: 'DELETE' }).catch(error => {
+      console.error('Skills delete API error:', error);
+      throw error;
+    }),
 };
 
 // ==================== USER SKILLS API ====================
@@ -275,10 +408,15 @@ export const cvApi = {
     formData.append('cv', file);
 
     const token = getToken();
+    // Add mobile compatibility settings
     const response = await fetch(`${API_URL}/upload-cv`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
+      mode: 'cors',
+      cache: 'no-cache',
+      credentials: 'include',
+      redirect: 'follow',
     });
 
     if (!response.ok) {
@@ -332,6 +470,61 @@ export const contactApi = {
   // User: Get own contact messages
   getUserMessages: () =>
     apiFetch<{ data: ContactMessage[] }>('/contact/user'),
+};
+
+// ==================== BLOG API ====================
+export interface BlogPost {
+  id: string;
+  title: string;
+  slug: string;
+  content: string;
+  excerpt?: string;
+  imageUrl?: string;
+  author: {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+  };
+  status: 'draft' | 'published';
+  publishedAt?: string;
+  category?: string;
+  tags?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const blogApi = {
+  // Get all published blogs
+  getAll: (params?: { page?: number; limit?: number; category?: string; search?: string }) => {
+    const query = new URLSearchParams(params as any).toString();
+    return apiFetch<{ blogs: BlogPost[]; pagination: any }>('/blogs?' + query);
+  },
+
+  // Get blog by slug
+  getBySlug: (slug: string) =>
+    apiFetch<{ blog: BlogPost }>(`/blogs/${slug}`),
+
+  // Admin: Get all blogs
+  getAdminBlogs: (params?: { page?: number; limit?: number; status?: string; search?: string }) => {
+    const query = new URLSearchParams(params as any).toString();
+    return apiFetch<{ blogs: BlogPost[]; pagination: any }>('/blogs/admin?' + query);
+  },
+
+  // Admin: Get blog by ID
+  getAdminBlogById: (id: string) =>
+    apiFetch<{ blog: BlogPost }>(`/blogs/admin/${id}`),
+
+  // Admin: Create blog
+  create: (data: Partial<BlogPost>) =>
+    apiFetch<{ success: boolean; blog: BlogPost }>('/blogs', { method: 'POST', body: JSON.stringify(data) }),
+
+  // Admin: Update blog
+  update: (id: string, data: Partial<BlogPost>) =>
+    apiFetch<{ success: boolean; blog: BlogPost }>(`/blogs/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+
+  // Admin: Delete blog
+  delete: (id: string) =>
+    apiFetch<{ success: boolean; message: string }>(`/blogs/${id}`, { method: 'DELETE' }),
 };
 
 // ==================== AUTH HELPERS ====================

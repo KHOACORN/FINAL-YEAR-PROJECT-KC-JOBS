@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { sendApplicationStatusUpdateEmail } from '../lib/emailService';
 import multer from 'multer';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -461,7 +462,15 @@ export const updateApplication = async (req: Request, res: Response) => {
     const { id } = req.params;
     const { status, feedback, interviewDate } = req.body;
 
-    const application = await prisma.application.update({
+    const application = await prisma.application.findUnique({
+      where: { id },
+    });
+
+    if (!application) {
+      return res.status(404).json({ error: 'Application not found' });
+    }
+
+    const updated = await prisma.application.update({
       where: { id },
       data: {
         status,
@@ -478,7 +487,50 @@ export const updateApplication = async (req: Request, res: Response) => {
       }
     });
 
-    res.json({ success: true, application });
+    // Send notification if status changed OR if feedback was added/updated
+    const statusChanged = status && status !== application.status;
+    const feedbackUpdated = feedback !== undefined && feedback !== null;
+    
+    if (statusChanged || feedbackUpdated) {
+      try {
+        console.log('[NOTIFICATION] Admin sending status update notification to candidate:', updated.user.email);
+        
+        // Send email notification
+        await sendApplicationStatusUpdateEmail(
+          updated.user.email,
+          updated.user.name,
+          updated.job.title,
+          updated.job.company.name,
+          status || application.status,
+          feedback
+        );
+
+        // Create a message in the system for tracking
+        let messageContent = '';
+        
+        if (statusChanged && feedbackUpdated) {
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updated.job.title} tại ${updated.job.company.name} thành: ${status}. Phản hồi: ${feedback}`;
+        } else if (statusChanged) {
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updated.job.title} tại ${updated.job.company.name} thành: ${status}`;
+        } else if (feedbackUpdated) {
+          messageContent = `Nhà tuyển dụng đã gửi phản hồi cho hồ sơ ứng tuyển vị trí ${updated.job.title} tại ${updated.job.company.name}: ${feedback}`;
+        }
+        
+        await prisma.message.create({
+          data: {
+            content: messageContent,
+            userId: updated.userId,
+          },
+        });
+
+        console.log('[NOTIFICATION] Admin notification sent successfully');
+      } catch (emailError) {
+        console.error('[ERROR] Admin failed to send notification email:', emailError);
+        // Don't fail the request if email fails
+      }
+    }
+
+    res.json({ success: true, application: updated });
   } catch (error) {
     console.error('Update application error:', error);
     res.status(500).json({ error: 'Failed to update application' });

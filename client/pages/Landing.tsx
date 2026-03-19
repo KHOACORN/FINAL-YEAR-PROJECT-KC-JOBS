@@ -17,6 +17,7 @@ import {
   Target,
   Upload,
   X,
+  MessageCircle,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import {
@@ -25,6 +26,8 @@ import {
 } from "@/components/ui/dialog";
 import Auth from "./Auth";
 import { toast } from "sonner";
+import InteractiveRobot from "@/components/InteractiveRobot";
+import { ChatBox } from "@/components/ChatBox";
 
 export default function Landing() {
   const { t, i18n } = useTranslation();
@@ -317,6 +320,7 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white overflow-hidden">
+      <InteractiveRobot />
       {/* Animated Background */}
       <div className="fixed inset-0 -z-10">
         {/* Gradient Orbs */}
@@ -368,10 +372,22 @@ export default function Landing() {
                 <span className="text-slate-300">Premium {t("hero.tagline")}</span>
               </div>
 
-              <h1 className="text-5xl md:text-6xl font-black leading-tight tracking-tight">
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-100 to-white">
+              <h1 className="text-5xl md:text-6xl font-black leading-tight tracking-tight py-2">
+                <motion.span 
+                  className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-500 to-purple-600"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ 
+                    duration: 1.5,
+                    ease: "easeOut"
+                  }}
+                  whileHover={{ 
+                    scale: 1.02,
+                    transition: { duration: 0.3 }
+                  }}
+                >
                   {t("hero.title")}
-                </span>
+                </motion.span>
               </h1>
 
               <p className="text-lg md:text-xl text-slate-300 leading-relaxed">
@@ -391,7 +407,7 @@ export default function Landing() {
                   variant="outline"
                   size="lg"
                   onClick={() => navigate('/auth/login')}
-                  className="border-2 border-slate-700 bg-slate-800/50 hover:bg-slate-800 text-white backdrop-blur-xl px-8 py-6 text-base font-semibold rounded-2xl transition-all duration-300 hover:scale-105 transform hover:-translate-y-1"
+                  className="border-2 border-slate-700 bg-slate-800/50 hover:bg-slate-80 text-white backdrop-blur-xl px-8 py-6 text-base font-semibold rounded-2xl transition-all duration-300 hover:scale-105 transform hover:-translate-y-1"
                 >
                   Tìm hiểu thêm
                 </Button>
@@ -679,6 +695,37 @@ export default function Landing() {
             </motion.div>
           ))}
         </div>
+      </section>
+
+      {/* Community Chat Section */}
+      <section className="container mx-auto px-4 py-16">
+        <div className="text-center mb-12 space-y-4">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div className="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-500/30 rounded-full px-4 py-2 mb-4">
+              <MessageCircle className="h-4 w-4 text-blue-400" />
+              <span className="text-sm font-semibold text-blue-400">Cộng đồng</span>
+            </div>
+            <h2 className="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-300">
+              Trò chuyện cộng đồng
+            </h2>
+            <p className="text-lg text-slate-400 mt-3">
+              Kết nối và trò chuyện với cộng đồng người dùng của chúng tôi
+            </p>
+          </motion.div>
+        </div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.2 }}
+          className="max-w-2xl mx-auto"
+        >
+          <ChatBox />
+        </motion.div>
       </section>
 
       {/* CTA Section */}

@@ -7,114 +7,71 @@ datasource db {
   url      = "file:./dev.db"
 }
 
-enum Role {
-  ADMIN
-  EMPLOYER
-  CANDIDATE
-}
-
-enum ApplicationStatus {
-  PENDING
-  REVIEWING
-  INTERVIEW
-  OFFER
-  REJECTED
-}
-
-enum JobType {
-  FULL_TIME
-  PART_TIME
-  CONTRACT
-  INTERNSHIP
-  REMOTE
-}
-
-enum ExperienceLevel {
-  ENTRY
-  JUNIOR
-  MID
-  SENIOR
-  LEAD
-  EXECUTIVE
-}
-
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  name         String
-  passwordHash String?  // ⬅️ CHANGED: Made optional for Google OAuth users
-  role         Role     @default(CANDIDATE)
-  isActive     Boolean  @default(true)
-  avatarUrl    String?
-  phone        String?
-  address      String?
-  bio          String?
-  
-  // Google OAuth fields
-  googleId     String?  @unique
-  authProvider String?  @default("local") // "local" or "google"
-  
-  // Extended candidate profile fields
-  title            String?  // Job title/position
-  website          String?  // Personal website
-  linkedin         String?  // LinkedIn profile
-  github           String?  // GitHub profile
-  education        String?  // Education background
-  experience       String?  // Years of experience
-  expectedSalary   String?  // Expected salary range
-  availableDate    String?  // Available start date
-  
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  // Remove direct company relation and add many-to-many relation
-  // company      Company? @relation(fields: [companyId], references: [id])
-  // companyId    String?
-
-  // Add many-to-many relation with companies
-  userCompanies UserCompany[]
-  
-  applications Application[]
-  cvs          CV[]
-  userSkills   UserSkill[]
-  savedJobs    SavedJob[]
-  viewsReceived ProfileView[] @relation("ViewedProfile")
-  viewsGiven   ProfileView[] @relation("ViewerProfile")
-  enrollments Enrollment[]
-  reviews     Review[]
+  id             String        @id @default(cuid())
+  email          String        @unique
+  name           String
+  passwordHash   String?
+  role           Role          @default(CANDIDATE)
+  isActive       Boolean       @default(true)
+  isVerified     Boolean       @default(false)
+  verificationCode String?
+  verificationCodeExpires DateTime?
+  avatarUrl      String?
+  phone          String?
+  address        String?
+  bio            String?
+  googleId       String?       @unique
+  authProvider   String?       @default("local")
+  title          String?
+  website        String?
+  linkedin       String?
+  github         String?
+  education      String?
+  experience     String?
+  expectedSalary String?
+  availableDate  String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  applications   Application[]
+  blogs          Blog[]
+  cvs            CV[]
+  enrollments    Enrollment[]
+  viewsReceived  ProfileView[] @relation("ViewedProfile")
+  viewsGiven     ProfileView[] @relation("ViewerProfile")
+  reviews        Review[]
+  savedJobs      SavedJob[]
+  userCompanies  UserCompany[]
+  userSkills     UserSkill[]
+  messages       Message[]
 }
 
 model Company {
-  id          String   @id @default(cuid())
-  name        String
-  website     String?
-  logoUrl     String?
-  description String?
-  size        String?
-  founded     Int?
-  location    String?
-  industry    Industry? @relation(fields: [industryId], references: [id])
-  industryId  String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  // Change from owner to userCompanies for many-to-many relation
-  // owner   User[]
+  id            String        @id @default(cuid())
+  name          String
+  website       String?
+  logoUrl       String?
+  description   String?
+  size          String?
+  founded       Int?
+  location      String?
+  industryId    String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  industry      Industry?     @relation(fields: [industryId], references: [id])
+  jobs          Job[]
   userCompanies UserCompany[]
-  jobs    Job[]
 }
 
-// New model for many-to-many relationship between User and Company
 model UserCompany {
   id        String   @id @default(cuid())
   userId    String
   companyId String
-  role      String   @default("OWNER") // OWNER, ADMIN, MEMBER
+  role      String   @default("OWNER")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, companyId])
 }
@@ -133,107 +90,100 @@ model Job {
   deadline        DateTime?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
-
-  company         Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)  // ⬅️ FIX 1: Thêm onDelete
   companyId       String
-  industry        Industry?       @relation(fields: [industryId], references: [id], onDelete: SetNull) // ⬅️ FIX 2: Thêm onDelete
   industryId      String?
-
   applications    Application[]
+  industry        Industry?       @relation(fields: [industryId], references: [id])
+  company         Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
   skills          JobSkill[]
   savedBy         SavedJob[]
 }
 
 model Application {
-  id           String            @id @default(cuid())
-  coverNote    String?
-  status       ApplicationStatus @default(PENDING)
-  feedback     String?
+  id            String            @id @default(cuid())
+  coverNote     String?
+  status        ApplicationStatus @default(PENDING)
+  feedback      String?
   interviewDate DateTime?
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  jobId         String
+  userId        String
+  cvId          String?
+  cv            CV?               @relation(fields: [cvId], references: [id])
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job           Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
-  job          Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)      // ⬅️ FIX 3: Thêm onDelete
-  jobId        String
-
-  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)     // ⬅️ FIX 4: Thêm onDelete
-  userId       String
-  cv           CV?               @relation(fields: [cvId], references: [id], onDelete: SetNull)       // ⬅️ FIX 5: Thêm onDelete
-  cvId         String?
-
-  @@unique([userId, jobId])  // ⬅️ FIX 6: Thêm constraint để tránh duplicate applications
+  @@unique([userId, jobId])
 }
 
 model CV {
-  id           String   @id @default(cuid())
+  id           String        @id @default(cuid())
   filePath     String
   fileName     String?
   fileSize     Int?
   fileType     String?
   text         String?
   parsedData   String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)  // ⬅️ FIX 7: Thêm onDelete
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
   userId       String
   applications Application[]
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Skill {
-  id           String @id @default(cuid())
-  name         String @unique
-  category     String?
-  description  String?
-  jobs         JobSkill[]
-  courses      CourseSkill[]
-  users        UserSkill[]
+  id          String        @id @default(cuid())
+  name        String        @unique
+  category    String?
+  description String?
+  courses     CourseSkill[]
+  jobs        JobSkill[]
+  users       UserSkill[]
 }
 
 model UserSkill {
-  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)  // ⬅️ FIX 8: Thêm onDelete
-  userId       String
-  skill        Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade) // ⬅️ FIX 9: Thêm onDelete
-  skillId      String
-  proficiency  Int?
+  userId            String
+  skillId           String
+  proficiency       Int?
   yearsOfExperience Int?
+  skill             Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  user              User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, skillId])
 }
 
 model JobSkill {
-  job          Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)   // ⬅️ FIX 10: Thêm onDelete
-  jobId        String
-  skill        Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade) // ⬅️ FIX 11: Thêm onDelete
-  skillId      String
-  importance   Int?
+  jobId      String
+  skillId    String
+  importance Int?
+  skill      Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  job        Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@id([jobId, skillId])
 }
 
 model Course {
-  id          String   @id @default(cuid())
-  title       String
-  slug        String   @unique
-  description String
-  level       String   // "Cơ bản", "Nâng cao", "Chuyên gia"
-  price       Int      // Giá bằng VNĐ
-  duration    String   // "8 tuần"
-  students    Int      @default(0)
-  rating      Float    @default(0)
-  image       String
-  instructor  String
-  featured    Boolean  @default(false)
-  curriculum  Json     // Array of curriculum items
-  skills      Json     // Array of skills
-  status      String   @default("active") // active, draft, archived
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  // Relations
-  enrollments Enrollment[]
-  reviews     Review[]
+  id           String        @id @default(cuid())
+  title        String
+  slug         String        @unique
+  description  String
+  level        String
+  price        Int
+  duration     String
+  students     Int           @default(0)
+  rating       Float         @default(0)
+  image        String
+  instructor   String
+  featured     Boolean       @default(false)
+  curriculum   Json
+  skills       Json
+  status       String        @default("active")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
   courseSkills CourseSkill[]
+  enrollments  Enrollment[]
+  reviews      Review[]
 
   @@index([level])
   @@index([featured])
@@ -241,16 +191,15 @@ model Course {
 }
 
 model Enrollment {
-  id         String   @id @default(cuid())
-  userId     String
-  courseId   String
-  progress   Float    @default(0) // 0-100
-  status     String   @default("active") // active, completed, cancelled
-  enrolledAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  userId      String
+  courseId    String
+  progress    Float     @default(0)
+  status      String    @default("active")
+  enrolledAt  DateTime  @default(now())
   completedAt DateTime?
-
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, courseId])
   @@index([userId])
@@ -261,66 +210,65 @@ model Review {
   id        String   @id @default(cuid())
   userId    String
   courseId  String
-  rating    Int      // 1-5
+  rating    Int
   comment   String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, courseId])
   @@index([courseId])
 }
 
 model CourseSkill {
-  course       Course @relation(fields: [courseId], references: [id], onDelete: Cascade)  // ⬅️ FIX 12: Thêm onDelete
-  courseId     String
-  skill        Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)   // ⬅️ FIX 13: Thêm onDelete
-  skillId      String
+  courseId String
+  skillId  String
+  skill    Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@id([courseId, skillId])
 }
 
 model Industry {
-  id           String @id @default(cuid())
-  name         String @unique
-  description  String?
-  companies    Company[]
-  jobs         Job[]
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  companies   Company[]
+  jobs        Job[]
 }
 
 model SavedJob {
   id        String   @id @default(cuid())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
-  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
   jobId     String
   createdAt DateTime @default(now())
-  
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@unique([userId, jobId])
 }
 
 model ProfileView {
   id        String   @id @default(cuid())
-  viewer    User     @relation("ViewerProfile", fields: [viewerId], references: [id], onDelete: Cascade)
   viewerId  String
-  viewed    User     @relation("ViewedProfile", fields: [viewedId], references: [id], onDelete: Cascade)
   viewedId  String
   createdAt DateTime @default(now())
-  
+  viewed    User     @relation("ViewedProfile", fields: [viewedId], references: [id], onDelete: Cascade)
+  viewer    User     @relation("ViewerProfile", fields: [viewerId], references: [id], onDelete: Cascade)
+
   @@unique([viewerId, viewedId])
 }
 
 model ContactMessage {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   name        String
   email       String
   subject     String
   message     String
-  status      String   @default("unread") // unread, read, replied
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  status      String    @default("unread")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   response    String?
   respondedAt DateTime?
   respondedBy String?
@@ -328,4 +276,69 @@ model ContactMessage {
   @@index([status])
   @@index([createdAt])
   @@index([email])
+}
+
+model Blog {
+  id          String    @id @default(cuid())
+  title       String
+  slug        String    @unique
+  content     String
+  excerpt     String?
+  imageUrl    String?
+  authorId    String
+  status      String    @default("draft")
+  publishedAt DateTime?
+  category    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  author      User      @relation(fields: [authorId], references: [id])
+
+  @@index([status])
+  @@index([publishedAt])
+  @@index([category])
+  @@index([authorId])
+}
+
+enum Role {
+  ADMIN
+  EMPLOYER
+  CANDIDATE
+  GUEST
+}
+
+enum ApplicationStatus {
+  PENDING
+  REVIEWING
+  INTERVIEW
+  OFFER
+  REJECTED
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  REMOTE
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  content   String
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([userId])
+}
+
+enum ExperienceLevel {
+  ENTRY
+  JUNIOR
+  MID
+  SENIOR
+  LEAD
+  EXECUTIVE
 }

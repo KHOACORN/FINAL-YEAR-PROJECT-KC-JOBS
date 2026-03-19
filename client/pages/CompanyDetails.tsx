@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -88,6 +89,7 @@ const experienceLevelLabels: Record<string, string> = {
 };
 
 export default function CompanyDetails() {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   
@@ -114,7 +116,7 @@ export default function CompanyDetails() {
       } catch (err) {
         console.error('Error fetching company:', err);
         setError(err instanceof Error ? err.message : 'Failed to load company');
-        toast.error('Không thể tải thông tin công ty');
+        toast.error(t('company_detail.load_company_error'));
       } finally {
         setLoading(false);
       }
@@ -144,17 +146,17 @@ export default function CompanyDetails() {
 
   const toggleFavorite = () => {
     setIsFavorite(!isFavorite);
-    toast.success(isFavorite ? 'Đã bỏ yêu thích công ty' : 'Đã thêm công ty vào yêu thích');
+    toast.success(isFavorite ? t('company_detail.remove_favorite_success') : t('company_detail.add_favorite_success'));
   };
 
   const shareCompany = () => {
     if (navigator.share && company) {
       navigator.share({
         title: company.name,
-        text: `Xem thông tin công ty ${company.name} trên ConnectJobs`,
+        text: `${t('company_detail.view_company_info')} ${company.name} ${t('company_detail.on_connectjobs')}`,
         url: window.location.href,
       }).catch(() => {
-        // Fallback nếu trình duyệt không hỗ trợ share
+        // Fallback {t('company_detail.if_browser_not_support_share')}
         copyToClipboard();
       });
     } else {
@@ -164,7 +166,7 @@ export default function CompanyDetails() {
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(window.location.href);
-    toast.success('Đã sao chép đường dẫn vào clipboard');
+    toast.success(t('company_detail.copy_link_success'));
   };
 
   // Loading state
@@ -173,7 +175,7 @@ export default function CompanyDetails() {
       <div className="container mx-auto px-4 py-8 max-w-5xl">
         <div className="flex justify-center items-center min-h-[400px]">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <span className="ml-2 text-muted-foreground">Đang tải...</span>
+          <span className="ml-2 text-muted-foreground">{t('company_detail.loading')}</span>
         </div>
       </div>
     );
@@ -189,16 +191,16 @@ export default function CompanyDetails() {
           onClick={() => navigate('/companies')}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Quay lại danh sách
+          {t('company_detail.back_to_list')}
         </Button>
         <Card>
           <CardContent className="py-12 text-center">
             <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-lg font-medium mb-2">
-              {error || 'Không tìm thấy công ty'}
+              {error || t('company_detail.company_not_found')}
             </h3>
             <Button onClick={() => navigate('/companies')} className="mt-4">
-              Xem danh sách công ty
+              {t('company_detail.view_company_list')}
             </Button>
           </CardContent>
         </Card>
@@ -219,7 +221,7 @@ export default function CompanyDetails() {
         onClick={() => navigate('/companies')}
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Quay lại danh sách
+        {t('company_detail.back_to_list')}
       </Button>
 
       <Card className="mb-6">
@@ -243,7 +245,7 @@ export default function CompanyDetails() {
                 <div>
                   <CardTitle className="text-3xl mb-2">{company.name}</CardTitle>
                   <CardDescription className="text-base">
-                    {company.industry?.name || 'Chưa cập nhật ngành nghề'}
+                    {company.industry?.name || t('company_detail.industry_not_updated')}
                   </CardDescription>
                 </div>
                 <div className="flex gap-2">
@@ -270,13 +272,13 @@ export default function CompanyDetails() {
                 {company.founded && (
                   <div className="flex items-center gap-2">
                     <Calendar className="h-4 w-4" />
-                    <span>Thành lập: {company.founded}</span>
+                    <span>{t('company_detail.founded')}: {company.founded}</span>
                   </div>
                 )}
                 {company.size && (
                   <div className="flex items-center gap-2">
                     <Users className="h-4 w-4" />
-                    <span>Quy mô: {company.size}</span>
+                    <span>{t('company_detail.size')}: {company.size}</span>
                   </div>
                 )}
               </div>
@@ -287,9 +289,9 @@ export default function CompanyDetails() {
         <CardContent className="space-y-6">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="overview">Tổng quan</TabsTrigger>
-              <TabsTrigger value="jobs">Việc làm ({totalJobs})</TabsTrigger>
-              <TabsTrigger value="stats">Thống kê</TabsTrigger>
+              <TabsTrigger value="overview">{t('company_detail.overview')}</TabsTrigger>
+              <TabsTrigger value="jobs">{t('company_detail.jobs')} ({totalJobs})</TabsTrigger>
+              <TabsTrigger value="stats">{t('company_detail.statistics')}</TabsTrigger>
             </TabsList>
             
             <TabsContent value="overview" className="space-y-6 mt-6">
@@ -297,7 +299,7 @@ export default function CompanyDetails() {
               {(company.website) && (
                 <>
                   <div>
-                    <h3 className="text-lg font-semibold mb-3">Thông tin liên hệ</h3>
+                    <h3 className="text-lg font-semibold mb-3">{t('company_detail.contact_info')}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {company.website && (
                         <div className="flex items-center gap-2">
@@ -321,7 +323,7 @@ export default function CompanyDetails() {
               {/* Description */}
               {company.description && (
                 <div>
-                  <h3 className="text-lg font-semibold mb-3">Giới thiệu công ty</h3>
+                  <h3 className="text-lg font-semibold mb-3">{t('company_detail.company_introduction')}</h3>
                   <div className="prose prose-sm dark:prose-invert max-w-none">
                     <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">
                       {company.description}
@@ -336,8 +338,8 @@ export default function CompanyDetails() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-semibold">
                     {totalJobs > 0 
-                      ? `${totalJobs} vị trí đang tuyển dụng` 
-                      : 'Vị trí tuyển dụng'}
+                      ? t('companies.jobs_count', { count: totalJobs }) 
+                      : t('company_detail.job_positions')}
                   </h3>
                   {totalJobs > 0 && (
                     <Button 
@@ -345,7 +347,7 @@ export default function CompanyDetails() {
                       onClick={() => navigate(`/jobs?companyId=${company.id}`)}
                       className="text-primary"
                     >
-                      Xem tất cả
+                      {t('company_detail.view_all')}
                     </Button>
                   )}
                 </div>
@@ -391,11 +393,11 @@ export default function CompanyDetails() {
                               <div className="flex flex-wrap gap-3 text-xs text-muted-foreground mt-2">
                                 {job.deadline && (
                                   <span>
-                                    Hạn nộp: {formatDate(job.deadline)}
+                                    {t('company_detail.deadline')}: {formatDate(job.deadline)}
                                   </span>
                                 )}
                                 <span>
-                                  Đăng ngày: {formatDate(job.createdAt)}
+                                  {t('company_detail.posted_date')}: {formatDate(job.createdAt)}
                                 </span>
                               </div>
                               {job.skills && job.skills.length > 0 && (
@@ -418,7 +420,7 @@ export default function CompanyDetails() {
                               size="sm"
                               onClick={() => navigate(`/jobs/${job.id}`)}
                             >
-                              Xem chi tiết
+                              {t('company_detail.view_detail')}
                             </Button>
                           </div>
                         </CardContent>
@@ -429,7 +431,7 @@ export default function CompanyDetails() {
                   <div className="text-center py-8">
                     <Briefcase className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                     <p className="text-muted-foreground">
-                      Công ty này hiện chưa có vị trí tuyển dụng nào
+                      {t('company_detail.no_job_positions')}
                     </p>
                   </div>
                 )}
@@ -472,17 +474,17 @@ export default function CompanyDetails() {
               </div>
               
               <div className="mt-6">
-                <h3 className="text-lg font-semibold mb-3">Thống kê việc làm</h3>
+                <h3 className="text-lg font-semibold mb-3">{t('company_detail.job_statistics')}</h3>
                 {totalJobs > 0 ? (
                   <div className="space-y-3">
                     <div className="flex justify-between items-center">
-                      <span>Việc làm mới nhất</span>
+                      <span>{t('company_detail.latest_job')}</span>
                       <span className="font-medium">
                         {recentJobs.length > 0 ? formatDate(recentJobs[0].createdAt) : 'Không có'}
                       </span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span>Loại việc làm phổ biến</span>
+                      <span>{t('company_detail.popular_job_type')}</span>
                       <span className="font-medium">
                         {(() => {
                           const typeCounts: Record<string, number> = {};
@@ -490,7 +492,7 @@ export default function CompanyDetails() {
                             typeCounts[job.type] = (typeCounts[job.type] || 0) + 1;
                           });
                           const mostCommonType = Object.entries(typeCounts)
-                            .sort(([,a], [,b]) => b - a)[0]?.[0] || 'Không xác định';
+                            .sort(([,a], [,b]) => b - a)[0]?.[0] || t('company_detail.undefined');
                           return jobTypeLabels[mostCommonType] || mostCommonType;
                         })()}
                       </span>
@@ -500,7 +502,7 @@ export default function CompanyDetails() {
                       <span className="font-medium">
                         {(() => {
                           const jobsWithSalary = company.jobs?.filter(job => job.salaryMin || job.salaryMax) || [];
-                          if (jobsWithSalary.length === 0) return 'Chưa cập nhật';
+                          if (jobsWithSalary.length === 0) return t('company_detail.not_updated');
                           
                           const totalSalary = jobsWithSalary.reduce((sum, job) => {
                             const avg = ((job.salaryMin || 0) + (job.salaryMax || job.salaryMin || 0)) / 2;
@@ -517,7 +519,7 @@ export default function CompanyDetails() {
                   <div className="text-center py-4">
                     <Clock className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
                     <p className="text-muted-foreground">
-                      Chưa có dữ liệu thống kê
+                      {t('company_detail.no_statistics_data')}
                     </p>
                   </div>
                 )}

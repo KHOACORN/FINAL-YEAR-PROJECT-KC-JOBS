@@ -7,14 +7,14 @@
  */
 
 // ==================== CONFIGURATION ====================
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 // ==================== TYPES ====================
 export interface User {
   id: string;
   email: string;
   name: string;
-  role: 'ADMIN' | 'EMPLOYER' | 'CANDIDATE';
+  role: 'ADMIN' | 'EMPLOYER' | 'CANDIDATE' | 'GUEST';
   avatarUrl?: string;
   phone?: string;
   address?: string;
@@ -124,6 +124,28 @@ export interface Application {
   cv?: {
     id: string;
     fileName: string;
+  };
+}
+
+export interface Blog {
+  id: string;
+  title: string;
+  slug: string;
+  content: string;
+  excerpt?: string;
+  imageUrl?: string;
+  author: {
+    id: string;
+    name: string;
+  };
+  status: 'draft' | 'published';
+  publishedAt?: string;
+  category?: string;
+  tags?: string[];
+  createdAt: string;
+  updatedAt: string;
+  _count?: {
+    comments: number;
   };
 }
 
@@ -320,13 +342,29 @@ export const adminUsersApi = {
     adminFetch<ApiResponse<User>>(`/admin/users/${id}`),
 
   /**
+   * Create new user
+   */
+  create: (data: {
+    name: string;
+    email: string;
+    role: 'ADMIN' | 'EMPLOYER' | 'CANDIDATE' | 'GUEST';
+    phone?: string;
+    address?: string;
+    bio?: string;
+  }) =>
+    adminFetch<ApiResponse<User>>('/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  /**
    * Update user
    * FIXED: Use PATCH method to match backend
    */
   update: (id: string, data: {
     name?: string;
     email?: string;
-    role?: 'ADMIN' | 'EMPLOYER' | 'CANDIDATE';
+    role?: 'ADMIN' | 'EMPLOYER' | 'CANDIDATE' | 'GUEST';
     phone?: string;
     address?: string;
     bio?: string;
@@ -363,6 +401,25 @@ export const adminJobsApi = {
    */
   getById: (id: string) =>
     adminFetch<ApiResponse<Job>>(`/admin/jobs/${id}`),
+
+  /**
+   * Create new job
+   */
+  create: (data: {
+    title: string;
+    description: string;
+    location: string;
+    type: Job['type'];
+    experienceLevel: Job['experienceLevel'];
+    salaryMin?: number;
+    salaryMax?: number;
+    companyId: string;
+    isActive?: boolean;
+  }) =>
+    adminFetch<ApiResponse<Job>>('/admin/jobs', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 
   /**
    * Update job
@@ -418,6 +475,23 @@ export const adminCompaniesApi = {
    */
   getById: (id: string) =>
     adminFetch<ApiResponse<Company>>(`/admin/companies/${id}`),
+
+  /**
+   * Create new company
+   */
+  create: (data: {
+    name: string;
+    website?: string;
+    description?: string;
+    size?: string;
+    founded?: number;
+    location?: string;
+    industryId?: string;
+  }) =>
+    adminFetch<ApiResponse<Company>>('/admin/companies', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 
   /**
    * Update company
@@ -484,6 +558,68 @@ export const adminApplicationsApi = {
    */
   delete: (id: string) =>
     adminFetch<ApiResponse>(`/admin/applications/${id}`, { method: 'DELETE' }),
+};
+
+// ==================== ADMIN BLOG MANAGEMENT API ====================
+export const adminBlogsApi = {
+  /**
+   * Get all blogs with pagination and filters
+   */
+  getAll: (params?: {
+    page?: number;
+    limit?: number;
+    status?: 'draft' | 'published' | 'all';
+    search?: string;
+  }) => {
+    const query = new URLSearchParams(params as any).toString();
+    return adminFetch<{ success: boolean; blogs: Blog[]; pagination: { total: number; page: number; limit: number; totalPages: number } }>(`/admin/blogs?${query}`);
+  },
+
+  /**
+   * Get single blog by ID
+   */
+  getById: (id: string) =>
+    adminFetch<ApiResponse<Blog>>(`/admin/blogs/${id}`),
+
+  /**
+   * Create new blog
+   */
+  create: (data: {
+    title: string;
+    content: string;
+    excerpt?: string;
+    category?: string;
+    tags?: string[];
+    status: 'draft' | 'published';
+    imageUrl?: string;
+  }) =>
+    adminFetch<ApiResponse<Blog>>('/admin/blogs', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  /**
+   * Update blog
+   */
+  update: (id: string, data: {
+    title?: string;
+    content?: string;
+    excerpt?: string;
+    category?: string;
+    tags?: string[];
+    status?: 'draft' | 'published';
+    imageUrl?: string;
+  }) =>
+    adminFetch<ApiResponse<Blog>>(`/admin/blogs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  /**
+   * Delete blog
+   */
+  delete: (id: string) =>
+    adminFetch<ApiResponse>(`/admin/blogs/${id}`, { method: 'DELETE' }),
 };
 
 // ==================== ADMIN CONTACT MANAGEMENT API ====================
@@ -678,6 +814,7 @@ export const adminApi = {
   applications: adminApplicationsApi,
   contact: adminContactApi,
   media: adminMediaApi,
+  blogs: adminBlogsApi,
   utils: adminUtils,
 };
 

@@ -10,7 +10,7 @@ export type User = {
   id: string;
   name: string;
   email: string;
-  role: "ADMIN" | "EMPLOYER" | "CANDIDATE";
+  role: "ADMIN" | "EMPLOYER" | "CANDIDATE" | "GUEST";
 };
 
 type AuthContextValue = {

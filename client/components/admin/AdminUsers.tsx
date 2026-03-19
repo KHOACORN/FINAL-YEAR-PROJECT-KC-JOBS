@@ -27,7 +27,7 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: 'ADMIN' | 'EMPLOYER' | 'CANDIDATE';
+  role: 'ADMIN' | 'EMPLOYER' | 'CANDIDATE' | 'GUEST';
   avatarUrl?: string;
   phone?: string;
   address?: string;
@@ -63,6 +63,25 @@ export default function AdminUsers() {
   useEffect(() => {
     fetchUsers();
   }, [currentPage, roleFilter, statusFilter]);
+
+  // Add effect to refresh users when navigating back from create page
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      // This will trigger when component mounts/unmounts
+      fetchUsers();
+    };
+    
+    // Call it immediately when component mounts
+    handleBeforeUnload();
+    
+    // Listen for beforeunload event
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    
+    // Cleanup
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
 
   const fetchUsers = async () => {
     try {
@@ -372,7 +391,10 @@ export default function AdminUsers() {
             {t('admin.users.subtitle')}
           </p>
         </div>
-        <Button className={cn(touch.button, "bg-gradient-to-r from-primary to-accent w-full sm:w-auto")}>
+        <Button 
+          className={cn(touch.button, "bg-gradient-to-r from-primary to-accent w-full sm:w-auto")}
+          onClick={() => navigate('/admin/users/new')}
+        >
           <Plus className="h-4 w-4 mr-2" />
           {t('admin.users.add_new')}
         </Button>

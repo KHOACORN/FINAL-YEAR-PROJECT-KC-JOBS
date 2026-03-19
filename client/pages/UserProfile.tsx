@@ -27,6 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
 import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -46,6 +47,8 @@ import {
   Phone,
   Mail,
   Loader2,
+  RefreshCw,
+  Eye,
 } from 'lucide-react';
 
 const profileSchema = z.object({
@@ -66,7 +69,7 @@ const profileSchema = z.object({
 });
 
 const skillSchema = z.object({
-  skillId: z.string().min(1, 'Vui lòng chọn kỹ năng'),
+  skillIds: z.array(z.string()).min(1, 'Vui lòng chọn ít nhất một kỹ năng'),
   proficiency: z.number().min(1).max(5, 'Xếp hạng từ 1-5'),
   yearsOfExperience: z.number().optional(),
 });
@@ -94,8 +97,14 @@ interface UserProfile {
   availableDate?: string;
 }
 
+interface SkillData {
+  id: string;
+  name: string;
+  category?: string;
+}
+
 interface UserSkillData {
-  skill: { id: string; name: string };
+  skill: SkillData;
   proficiency?: number;
   yearsOfExperience?: number;
 }
@@ -108,7 +117,7 @@ interface CVData {
 }
 
 export default function UserProfile() {
-  const { user: authUser } = useAuth();
+  const { user: authUser, logout } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [skills, setSkills] = useState<UserSkillData[]>([]);
   const [cvs, setCvs] = useState<CVData[]>([]);
@@ -143,7 +152,7 @@ export default function UserProfile() {
   const skillForm = useForm<SkillFormData>({
     resolver: zodResolver(skillSchema),
     defaultValues: {
-      skillId: '',
+      skillIds: [],
       proficiency: 3,
       yearsOfExperience: 0,
     },
@@ -157,63 +166,355 @@ export default function UserProfile() {
     fetchAvailableSkills();
   }, []);
 
+  // Save profile data to localStorage for offline access
+  const saveProfileToLocalStorage = (data: any) => {
+    try {
+      localStorage.setItem('userProfile', JSON.stringify(data));
+    } catch (error) {
+      console.error('Failed to save profile to localStorage:', error);
+    }
+  };
+
+  // Load profile data from localStorage
+  const loadProfileFromLocalStorage = () => {
+    try {
+      const data = localStorage.getItem('userProfile');
+      return data ? JSON.parse(data) : null;
+    } catch (error) {
+      console.error('Failed to load profile from localStorage:', error);
+      return null;
+    }
+  };
+
   const fetchProfile = async () => {
     try {
       setIsLoadingProfile(true);
-      const response = await userApi.getProfile();
-      console.log('Profile response:', response); // Debug log
-      setProfile(response.data);
-      // Reset form with all data fields
-      profileForm.reset({
-        name: response.data.name || '',
-        email: response.data.email || '',
-        phone: response.data.phone || '',
-        address: response.data.address || '',
-        bio: response.data.bio || '',
-        title: response.data.title || '',
-        website: response.data.website || '',
-        linkedin: response.data.linkedin || '',
-        github: response.data.github || '',
-        education: response.data.education || '',
-        experience: response.data.experience || '',
-        expectedSalary: response.data.expectedSalary || '',
-        availableDate: response.data.availableDate || '',
-      });
+      
+      // Always try to get cached data first for immediate display
+      const cachedProfile = loadProfileFromLocalStorage();
+      if (cachedProfile) {
+        setProfile(cachedProfile);
+        profileForm.reset({
+          name: cachedProfile.name || '',
+          email: cachedProfile.email || '',
+          phone: cachedProfile.phone || '',
+          address: cachedProfile.address || '',
+          bio: cachedProfile.bio || '',
+          title: cachedProfile.title || '',
+          website: cachedProfile.website || '',
+          linkedin: cachedProfile.linkedin || '',
+          github: cachedProfile.github || '',
+          education: cachedProfile.education || '',
+          experience: cachedProfile.experience || '',
+          expectedSalary: cachedProfile.expectedSalary || '',
+          availableDate: cachedProfile.availableDate || '',
+        });
+      }
+      
+      // Try to fetch fresh data from API
+      try {
+        const response = await userApi.getProfile();
+        console.log('Profile response:', response); // Debug log
+        setProfile(response.data);
+        
+        // Save to localStorage for offline access
+        saveProfileToLocalStorage(response.data);
+        
+        // Reset form with all data fields
+        profileForm.reset({
+          name: response.data.name || '',
+          email: response.data.email || '',
+          phone: response.data.phone || '',
+          address: response.data.address || '',
+          bio: response.data.bio || '',
+          title: response.data.title || '',
+          website: response.data.website || '',
+          linkedin: response.data.linkedin || '',
+          github: response.data.github || '',
+          education: response.data.education || '',
+          experience: response.data.experience || '',
+          expectedSalary: response.data.expectedSalary || '',
+          availableDate: response.data.availableDate || '',
+        });
+      } catch (apiError) {
+        // If API fails but we have cached data, use it
+        if (cachedProfile) {
+          toast.info('Đang hiển thị thông tin hồ sơ đã lưu. Vui lòng tắt các tiện ích chặn quảng cáo và kiểm tra kết nối mạng.');
+        } else {
+          // Set default profile data to prevent complete failure
+          const defaultProfile = {
+            id: '',
+            name: authUser?.name || '',
+            email: authUser?.email || '',
+            role: authUser?.role || 'CANDIDATE',
+          };
+          setProfile(defaultProfile);
+          saveProfileToLocalStorage(defaultProfile);
+          toast.error('Không thể tải thông tin hồ sơ. Vui lòng tắt các tiện ích chặn quảng cáo và kiểm tra kết nối mạng.');
+        }
+        console.error('Profile API error:', apiError);
+      }
     } catch (error) {
-      toast.error('Không thể tải thông tin hồ sơ');
-      console.error(error);
+      console.error('Profile fetch error:', error);
+      toast.error('Đã xảy ra lỗi khi tải thông tin hồ sơ. Vui lòng thử lại sau.');
     } finally {
       setIsLoadingProfile(false);
+    }
+  };
+
+  // Save skills to localStorage
+  const saveSkillsToLocalStorage = (data: any[]) => {
+    try {
+      localStorage.setItem('userSkills', JSON.stringify(data));
+    } catch (error) {
+      console.error('Failed to save skills to localStorage:', error);
+    }
+  };
+
+  // Load skills from localStorage
+  const loadSkillsFromLocalStorage = () => {
+    try {
+      const data = localStorage.getItem('userSkills');
+      return data ? JSON.parse(data) : [];
+    } catch (error) {
+      console.error('Failed to load skills from localStorage:', error);
+      return [];
     }
   };
 
   const fetchSkills = async () => {
     try {
       setIsLoadingSkills(true);
-      const response = await userApi.getMySkills();
-      setSkills(response.data || []);
+      
+      // Always try to get cached data first for immediate display
+      const cachedSkills = loadSkillsFromLocalStorage();
+      if (cachedSkills.length > 0) {
+        setSkills(cachedSkills);
+      }
+      
+      // Try to fetch fresh data from API
+      try {
+        const response = await userApi.getMySkills();
+        setSkills(response.data || []);
+        
+        // Save to localStorage
+        saveSkillsToLocalStorage(response.data || []);
+      } catch (apiError) {
+        // If API fails but we have cached data, use it
+        if (cachedSkills.length > 0) {
+          toast.info('Đang hiển thị kỹ năng đã lưu. Vui lòng tắt các tiện ích chặn quảng cáo và kiểm tra kết nối mạng.');
+        } else {
+          setSkills([]);
+          toast.error('Không thể tải danh sách kỹ năng. Vui lòng tắt các tiện ích chặn quảng cáo và kiểm tra kết nối mạng.');
+        }
+        console.error('Skills API error:', apiError);
+      }
     } catch (error) {
-      console.error(error);
+      console.error('Skills fetch error:', error);
+      toast.error('Đã xảy ra lỗi khi tải danh sách kỹ năng. Vui lòng thử lại sau.');
     } finally {
       setIsLoadingSkills(false);
     }
   };
 
+  // Save CVs to localStorage
+  const saveCVsToLocalStorage = (data: any[]) => {
+    try {
+      localStorage.setItem('userCVs', JSON.stringify(data));
+    } catch (error) {
+      console.error('Failed to save CVs to localStorage:', error);
+    }
+  };
+
+  // Load CVs from localStorage
+  const loadCVsFromLocalStorage = () => {
+    try {
+      const data = localStorage.getItem('userCVs');
+      return data ? JSON.parse(data) : [];
+    } catch (error) {
+      console.error('Failed to load CVs from localStorage:', error);
+      return [];
+    }
+  };
+
   const fetchCVs = async () => {
     try {
-      const response = await userApi.getMyCVs();
-      setCvs(response.data || []);
+      // Always try to get cached data first for immediate display
+      const cachedCVs = loadCVsFromLocalStorage();
+      if (cachedCVs.length > 0) {
+        setCvs(cachedCVs);
+      }
+      
+      // Try to fetch fresh data from API
+      try {
+        const response = await userApi.getMyCVs();
+        setCvs(response.data || []);
+        
+        // Save to localStorage
+        saveCVsToLocalStorage(response.data || []);
+      } catch (apiError) {
+        // If API fails but we have cached data, use it
+        if (cachedCVs.length > 0) {
+          toast.info('Đang hiển thị CV đã lưu. Vui lòng tắt các tiện ích chặn quảng cáo và kiểm tra kết nối mạng.');
+        } else {
+          setCvs([]);
+          toast.error('Không thể tải danh sách CV. Vui lòng tắt các tiện ích chặn quảng cáo và kiểm tra kết nối mạng.');
+        }
+        console.error('CVs API error:', apiError);
+      }
     } catch (error) {
-      console.error(error);
+      console.error('CVs fetch error:', error);
+      toast.error('Đã xảy ra lỗi khi tải danh sách CV. Vui lòng thử lại sau.');
+    }
+  };
+
+  // Save available skills to localStorage
+  const saveAvailableSkillsToLocalStorage = (data: any[]) => {
+    try {
+      localStorage.setItem('availableSkills', JSON.stringify(data));
+    } catch (error) {
+      console.error('Failed to save available skills to localStorage:', error);
+    }
+  };
+
+  // Load available skills from localStorage
+  const loadAvailableSkillsFromLocalStorage = () => {
+    try {
+      const data = localStorage.getItem('availableSkills');
+      return data ? JSON.parse(data) : [];
+    } catch (error) {
+      console.error('Failed to load available skills from localStorage:', error);
+      return [];
     }
   };
 
   const fetchAvailableSkills = async () => {
     try {
-      const response = await skillsApi.getAll();
-      setAvailableSkills(response.skills || []);
+      // Always try to get cached data first for immediate display
+      const cachedAvailableSkills = loadAvailableSkillsFromLocalStorage();
+      if (cachedAvailableSkills.length > 0) {
+        setAvailableSkills(cachedAvailableSkills);
+        return;
+      }
+      
+      // Try to fetch fresh data from API
+      try {
+        const response = await skillsApi.getAll();
+        console.log('Available skills response:', response); // Debug log
+        
+        // API trả về { data: skills }, nên cần truy cập response.data
+        const skills = response.data || [];
+        console.log('Available skills data:', skills); // Debug log
+        
+        if (skills.length === 0) {
+          // Danh sách kỹ năng mẫu nếu database trống
+          const sampleSkills = [
+            { id: '1', name: 'JavaScript', category: 'Frontend' },
+            { id: '2', name: 'React', category: 'Frontend' },
+            { id: '3', name: 'Node.js', category: 'Backend' },
+            { id: '4', name: 'Python', category: 'Backend' },
+            { id: '5', name: 'SQL', category: 'Database' },
+            { id: '6', name: 'MongoDB', category: 'Database' },
+            { id: '7', name: 'AWS', category: 'Cloud & DevOps' },
+            { id: '8', name: 'Docker', category: 'Cloud & DevOps' },
+          ];
+          setAvailableSkills(sampleSkills);
+          saveAvailableSkillsToLocalStorage(sampleSkills);
+          console.log('Using sample skills:', sampleSkills);
+        } else {
+          setAvailableSkills(skills);
+          saveAvailableSkillsToLocalStorage(skills);
+          console.log('Available skills set:', skills);
+        }
+      } catch (apiError) {
+        // If API fails but we have cached data, use it
+        if (cachedAvailableSkills.length > 0) {
+          setAvailableSkills(cachedAvailableSkills);
+          toast.info('Đang hiển thị danh sách kỹ năng đã lưu. Vui lòng tắt các tiện ích chặn quảng cáo và kiểm tra kết nối mạng.');
+          return;
+        }
+        
+        console.error('API Error fetching available skills:', apiError);
+        // Trong trường hợp lỗi, sử dụng danh sách mẫu
+        const sampleSkills = [
+          { id: '1', name: 'JavaScript', category: 'Frontend' },
+          { id: '2', name: 'React', category: 'Frontend' },
+          { id: '3', name: 'Node.js', category: 'Backend' },
+          { id: '4', name: 'Python', category: 'Backend' },
+          { id: '5', name: 'SQL', category: 'Database' },
+          { id: '6', name: 'MongoDB', category: 'Database' },
+          { id: '7', name: 'AWS', category: 'Cloud & DevOps' },
+          { id: '8', name: 'Docker', category: 'Cloud & DevOps' },
+        ];
+        setAvailableSkills(sampleSkills);
+        saveAvailableSkillsToLocalStorage(sampleSkills);
+        toast.error('Không thể tải danh sách kỹ năng. Vui lòng tắt các tiện ích chặn quảng cáo và kiểm tra kết nối mạng.');
+        console.log('Using sample skills due to error:', sampleSkills);
+      }
     } catch (error) {
-      console.error(error);
+      console.error('Error fetching available skills:', error);
+      toast.error('Đã xảy ra lỗi khi tải danh sách kỹ năng. Vui lòng thử lại sau.');
+    }
+  };
+
+  // Clear cached data
+  const clearCachedData = () => {
+    try {
+      localStorage.removeItem('userProfile');
+      localStorage.removeItem('userSkills');
+      localStorage.removeItem('userCVs');
+      localStorage.removeItem('availableSkills');
+    } catch (error) {
+      console.error('Failed to clear cached data:', error);
+    }
+  };
+
+  // Clear cached data when component unmounts or user logs out
+  useEffect(() => {
+    // Cleanup function when component unmounts
+    return () => {
+      clearCachedData();
+    };
+  }, []);
+
+  const handleLogout = () => {
+    clearCachedData();
+    logout();
+  };
+
+  // Add a refresh function to force reload from server
+  const refreshProfileData = async () => {
+    clearCachedData();
+    toast.info('Đang cập nhật dữ liệu từ máy chủ...');
+    
+    try {
+      // Try to fetch all data from server
+      await Promise.all([
+        fetchProfile(),
+        fetchSkills(),
+        fetchCVs(),
+        fetchAvailableSkills()
+      ]);
+      toast.success('Đã cập nhật thông tin hồ sơ mới nhất');
+    } catch (error) {
+      console.error('Refresh error:', error);
+      // Even if refresh fails, try to load from cache
+      const cachedProfile = loadProfileFromLocalStorage();
+      const cachedSkills = loadSkillsFromLocalStorage();
+      const cachedCVs = loadCVsFromLocalStorage();
+      const cachedAvailableSkills = loadAvailableSkillsFromLocalStorage();
+      
+      if (cachedProfile || cachedSkills.length > 0 || cachedCVs.length > 0 || cachedAvailableSkills.length > 0) {
+        // Load cached data
+        if (cachedProfile) setProfile(cachedProfile);
+        if (cachedSkills.length > 0) setSkills(cachedSkills);
+        if (cachedCVs.length > 0) setCvs(cachedCVs);
+        if (cachedAvailableSkills.length > 0) setAvailableSkills(cachedAvailableSkills);
+        
+        toast.info('Đã tải dữ liệu từ bộ nhớ cache. Vui lòng tắt các tiện ích chặn quảng cáo và kiểm tra kết nối mạng.');
+      } else {
+        toast.error('Không thể cập nhật dữ liệu. Vui lòng tắt các tiện ích chặn quảng cáo và kiểm tra kết nối mạng.');
+      }
     }
   };
 
@@ -223,40 +524,73 @@ export default function UserProfile() {
       const result = await userApi.updateProfile(data, avatarFile || undefined);
       console.log('Update result:', result); // Debug log
       setProfile(result.data);
+      
+      // Update localStorage with the new data
+      saveProfileToLocalStorage(result.data);
+      
       setIsEditing(false);
       setAvatarFile(null);
       toast.success('Cập nhật hồ sơ thành công');
     } catch (error) {
-      toast.error('Lỗi cập nhật hồ sơ');
-      console.error(error);
+      // Handle offline scenario
+      if (error instanceof Error && error.message.includes('Network error')) {
+        // Save data locally and notify user
+        const updatedProfile = { ...profile, ...data };
+        setProfile(updatedProfile);
+        saveProfileToLocalStorage(updatedProfile);
+        
+        setIsEditing(false);
+        setAvatarFile(null);
+        toast.info('Hồ sơ đã được lưu cục bộ. Sẽ đồng bộ khi có kết nối mạng.');
+      } else {
+        toast.error('Lỗi cập nhật hồ sơ');
+        console.error(error);
+      }
     }
   };
 
   // Trong UserProfile.tsx, tìm hàm onAddSkill
 const onAddSkill = async (data: SkillFormData) => {
   try {
-    // Đảm bảo data đúng format
-    const payload = {
-      skillId: data.skillId,
-      proficiency: data.proficiency,
-      yearsOfExperience: data.yearsOfExperience || undefined,
-    };
+    // Thêm từng kỹ năng một
+    const promises = data.skillIds.map(skillId => 
+      userApi.addSkill({
+        skillId,
+        proficiency: data.proficiency,
+        yearsOfExperience: data.yearsOfExperience || undefined,
+      })
+    );
     
-    await userApi.addSkill(payload);
-    fetchSkills();
+    await Promise.all(promises);
+    await fetchSkills(); // This will update localStorage
     skillForm.reset();
     setShowAddSkill(false);
-    toast.success('Thêm kỹ năng thành công');
+    toast.success(`Thêm ${data.skillIds.length} kỹ năng thành công`);
   } catch (error) {
     toast.error('Lỗi thêm kỹ năng');
     console.error(error);
   }
 };
 
+  // Group skills by category for better display
+  const groupSkillsByCategory = (skills: SkillData[]) => {
+    const grouped: Record<string, SkillData[]> = {};
+    
+    skills.forEach(skill => {
+      const category = skill.category || 'Khác';
+      if (!grouped[category]) {
+        grouped[category] = [];
+      }
+      grouped[category].push(skill);
+    });
+    
+    return grouped;
+  };
+
   const deleteSkill = async (skillId: string) => {
     try {
       await userApi.deleteSkill(skillId);
-      fetchSkills();
+      await fetchSkills(); // This will update localStorage
       toast.success('Xóa kỹ năng thành công');
     } catch (error) {
       toast.error('Lỗi xóa kỹ năng');
@@ -267,7 +601,7 @@ const onAddSkill = async (data: SkillFormData) => {
   const uploadCV = async (file: File) => {
     try {
       await userApi.uploadCV(file);
-      fetchCVs();
+      await fetchCVs(); // This will update localStorage
       toast.success('Upload CV thành công');
     } catch (error) {
       toast.error('Lỗi upload CV');
@@ -278,7 +612,7 @@ const onAddSkill = async (data: SkillFormData) => {
   const deleteCV = async (cvId: string) => {
     try {
       await userApi.deleteCV(cvId);
-      fetchCVs();
+      await fetchCVs(); // This will update localStorage
       toast.success('Xóa CV thành công');
     } catch (error) {
       toast.error('Lỗi xóa CV');
@@ -303,32 +637,80 @@ const onAddSkill = async (data: SkillFormData) => {
           animate={{ opacity: 1, y: 0 }}
           className="mb-8"
         >
-          <div className="flex items-start justify-between">
-            <div>
-              <h1 className="text-3xl font-bold">Hồ sơ cá nhân</h1>
-              <p className="text-muted-foreground mt-1">
-                Quản lý thông tin và kỹ năng của bạn
-              </p>
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+            <div className="flex items-center gap-4">
+              {profile?.avatarUrl ? (
+                <img
+                  src={profile.avatarUrl}
+                  alt={profile.name}
+                  className="h-16 w-16 rounded-full object-cover border-2 border-primary"
+                />
+              ) : (
+                <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center border-2 border-primary/20">
+                  <span className="text-2xl font-bold text-primary">
+                    {profile?.name?.charAt(0)?.toUpperCase() || 'U'}
+                  </span>
+                </div>
+              )}
+              <div>
+                <h1 className="text-2xl md:text-3xl font-bold">{profile?.name || 'Hồ sơ cá nhân'}</h1>
+                <p className="text-muted-foreground mt-1">
+                  {profile?.title || 'Chưa cập nhật vị trí'}
+                </p>
+              </div>
             </div>
-            {!isEditing && (
+            <div className="flex flex-wrap gap-2">
+              {!isEditing && (
+                <Button
+                  onClick={refreshProfileData}
+                  className="gap-2"
+                  variant="outline"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  <span className="hidden sm:inline">Làm mới</span>
+                </Button>
+              )}
+              {!isEditing && (
+                <Button
+                  onClick={() => setIsEditing(true)}
+                  className="gap-2"
+                  variant="default"
+                >
+                  <Edit2 className="h-4 w-4" />
+                  <span className="hidden sm:inline">Chỉnh sửa</span>
+                </Button>
+              )}
               <Button
-                onClick={() => setIsEditing(true)}
-                className="gap-2"
-                variant="default"
+                onClick={handleLogout}
+                variant="outline"
+                className="gap-2 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
               >
-                <Edit2 className="h-4 w-4" />
-                Chỉnh sửa
+                <X className="h-4 w-4" />
+                <span className="hidden sm:inline">Đăng xuất</span>
               </Button>
-            )}
+            </div>
           </div>
+          <p className="text-muted-foreground mt-4">
+            Quản lý thông tin và kỹ năng của bạn
+          </p>
         </motion.div>
 
         {/* Tabs */}
         <Tabs defaultValue="info" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="info">Thông tin</TabsTrigger>
-            <TabsTrigger value="skills">Kỹ năng ({skills.length})</TabsTrigger>
-            <TabsTrigger value="cvs">CV ({cvs.length})</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-3 mb-6 h-14 bg-card border border-border shadow-sm">
+            <TabsTrigger value="info" className="text-base font-semibold transition-all">
+              Thông tin
+            </TabsTrigger>
+            {profile?.role === 'CANDIDATE' && (
+              <>
+                <TabsTrigger value="skills" className="text-base font-semibold transition-all">
+                  Kỹ năng <Badge variant="secondary" className="ml-2 h-5 text-xs">{skills.length}</Badge>
+                </TabsTrigger>
+                <TabsTrigger value="cvs" className="text-base font-semibold transition-all">
+                  CV <Badge variant="secondary" className="ml-2 h-5 text-xs">{cvs.length}</Badge>
+                </TabsTrigger>
+              </>
+            )}
           </TabsList>
 
           {/* Tab: Thông tin */}
@@ -853,54 +1235,55 @@ const onAddSkill = async (data: SkillFormData) => {
 
                         <div className="border-t pt-4 mt-4">
                           <h3 className="text-lg font-semibold mb-4">Liên kết</h3>
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm text-muted-foreground w-24">Website:</span>
+                          <div className="space-y-3">
+                            <div className="flex items-start gap-3">
+                              <span className="text-sm text-muted-foreground w-20 flex-shrink-0 mt-1">Website:</span>
                               {profile?.website ? (
                                 <a 
                                   href={profile.website} 
                                   target="_blank" 
                                   rel="noopener noreferrer"
-                                  className="text-primary hover:underline text-sm"
+                                  className="text-primary hover:underline text-sm break-all"
                                 >
                                   {profile.website}
                                 </a>
                               ) : (
-                                <span className="text-sm">Chưa cập nhật</span>
+                                <span className="text-sm text-muted-foreground">Chưa cập nhật</span>
                               )}
                             </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm text-muted-foreground w-24">LinkedIn:</span>
+                            <div className="flex items-start gap-3">
+                              <span className="text-sm text-muted-foreground w-20 flex-shrink-0 mt-1">LinkedIn:</span>
                               {profile?.linkedin ? (
                                 <a 
                                   href={`https://${profile.linkedin}`} 
                                   target="_blank" 
                                   rel="noopener noreferrer"
-                                  className="text-primary hover:underline text-sm"
+                                  className="text-primary hover:underline text-sm break-all"
                                 >
                                   {profile.linkedin}
                                 </a>
                               ) : (
-                                <span className="text-sm">Chưa cập nhật</span>
+                                <span className="text-sm text-muted-foreground">Chưa cập nhật</span>
                               )}
                             </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm text-muted-foreground w-24">GitHub:</span>
+                            <div className="flex items-start gap-3">
+                              <span className="text-sm text-muted-foreground w-20 flex-shrink-0 mt-1">GitHub:</span>
                               {profile?.github ? (
                                 <a 
                                   href={`https://${profile.github}`} 
                                   target="_blank" 
                                   rel="noopener noreferrer"
-                                  className="text-primary hover:underline text-sm"
+                                  className="text-primary hover:underline text-sm break-all"
                                 >
                                   {profile.github}
                                 </a>
                               ) : (
-                                <span className="text-sm">Chưa cập nhật</span>
+                                <span className="text-sm text-muted-foreground">Chưa cập nhật</span>
                               )}
                             </div>
                           </div>
                         </div>
+
                       </>
                     </div>
                   </CardContent>
@@ -909,74 +1292,128 @@ const onAddSkill = async (data: SkillFormData) => {
             </motion.div>
           </TabsContent>
 
-          {/* Tab: Kỹ năng */}
-          <TabsContent value="skills" className="mt-6">
+          {/* Tab: Kỹ năng - Cải thiện giao diện */}
+          {profile?.role === 'CANDIDATE' && (
+            <TabsContent value="skills" className="mt-6">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.2 }}
-              className="space-y-4"
+              className="space-y-6"
             >
               {isLoadingSkills ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                <div className="flex justify-center py-12">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
               ) : (
                 <>
                   {skills.length > 0 ? (
-                    <div className="grid gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {skills.map((skill, idx) => (
-                        <Card key={idx}>
+                        <Card key={idx} className="hover:shadow-lg transition-all duration-300 border-l-4 border-l-primary group">
                           <CardContent className="pt-6">
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-start justify-between mb-3">
                               <div className="flex-1">
-                                <h3 className="font-semibold">
-                                  {skill.skill.name}
-                                </h3>
-                                <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
-                                  {skill.proficiency && (
-                                    <span className="flex items-center gap-1">
-                                      <Star className="h-4 w-4" />
-                                      {skill.proficiency}/5
-                                    </span>
-                                  )}
-                                  {skill.yearsOfExperience && (
-                                    <span>
-                                      {skill.yearsOfExperience} năm kinh nghiệm
-                                    </span>
-                                  )}
+                                <div className="flex items-center gap-2 mb-2">
+                                  <h3 className="font-semibold text-lg text-primary">
+                                    {skill.skill.name}
+                                  </h3>
+                                  <Badge variant="outline" className="text-xs font-medium">
+                                    {skill.skill.category}
+                                  </Badge>
                                 </div>
                               </div>
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => deleteSkill(skill.skill.id)}
+                                className="opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive hover:bg-destructive/10"
                               >
-                                <Trash2 className="h-4 w-4 text-destructive" />
+                                <Trash2 className="h-4 w-4" />
                               </Button>
+                            </div>
+                            <div className="flex flex-wrap gap-3">
+                              {skill.proficiency && (
+                                <div className="flex items-center gap-2 bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-900/20 px-3 py-2 rounded-lg">
+                                  <Star className="h-4 w-4 text-yellow-500 fill-current" />
+                                  <span className="text-sm font-medium">
+                                    {skill.proficiency}/5
+                                  </span>
+                                  <div className="flex gap-0.5">
+                                    {[1, 2, 3, 4, 5].map((star) => (
+                                      <Star
+                                        key={star}
+                                        className={`h-2.5 w-2.5 ${
+                                          star <= skill.proficiency
+                                            ? 'text-yellow-500 fill-current'
+                                            : 'text-gray-300 dark:text-gray-600'
+                                        }`}
+                                      />
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                              {skill.yearsOfExperience && (
+                                <div className="flex items-center gap-2 bg-gradient-to-r from-green-50 to-green-100 dark:from-green-900/30 dark:to-green-900/20 px-3 py-2 rounded-lg">
+                                  <Award className="h-4 w-4 text-green-500" />
+                                  <span className="text-sm font-medium">
+                                    {skill.yearsOfExperience} năm
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           </CardContent>
                         </Card>
                       ))}
                     </div>
                   ) : (
-                    <Card>
-                      <CardContent className="pt-6 text-center">
-                        <p className="text-muted-foreground">Chưa có kỹ năng nào. Thêm kỹ năng đầu tiên của bạn!</p>
+                    <Card className="border-2 border-dashed border-muted-foreground/20 bg-muted/30">
+                      <CardContent className="pt-16 text-center pb-16">
+                        <div className="flex flex-col items-center gap-4">
+                          <div className="bg-primary/10 p-4 rounded-full">
+                            <Award className="h-12 w-12 text-primary" />
+                          </div>
+                          <div className="space-y-2">
+                            <h3 className="text-xl font-semibold">Chưa có kỹ năng nào</h3>
+                            <p className="text-muted-foreground max-w-md">
+                              Thêm kỹ năng để giúp nhà tuyển dụng hiểu rõ hơn về năng lực của bạn. 
+                              Kỹ năng sẽ hiển thị trong hồ sơ cá nhân.
+                            </p>
+                          </div>
+                          <Button onClick={() => setShowAddSkill(true)} size="lg" className="gap-2 mt-4">
+                            <Plus className="h-5 w-5" />
+                            Thêm kỹ năng đầu tiên
+                          </Button>
+                        </div>
                       </CardContent>
                     </Card>
                   )}
 
-                  <Dialog open={showAddSkill} onOpenChange={setShowAddSkill}>
-                    <Button
-                      onClick={() => setShowAddSkill(true)}
-                      className="w-full gap-2"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Thêm kỹ năng
-                    </Button>
+                  <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20 shadow-sm">
+                    <CardContent className="pt-8 pb-8">
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+                        <div className="flex items-center gap-4">
+                          <div className="bg-primary/20 p-3 rounded-lg">
+                            <Award className="h-10 w-10 text-primary" />
+                          </div>
+                          <div className="space-y-1">
+                            <h3 className="font-semibold text-lg">Thêm kỹ năng mới</h3>
+                            <p className="text-sm text-muted-foreground">
+                              Cập nhật hồ sơ của bạn với các kỹ năng mới nhất
+                            </p>
+                          </div>
+                        </div>
+                        <Button onClick={() => setShowAddSkill(true)} size="lg" className="gap-2 shadow-md">
+                          <Plus className="h-5 w-5" />
+                          Thêm kỹ năng
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
 
-                    <DialogContent>
+                  {/* Dialog thêm kỹ năng */}
+                  <Dialog open={showAddSkill} onOpenChange={setShowAddSkill}>
+                    <DialogContent className="max-h-[90vh] overflow-y-auto">
                       <DialogHeader>
                         <DialogTitle>Thêm kỹ năng mới</DialogTitle>
                         <DialogDescription>
@@ -991,22 +1428,41 @@ const onAddSkill = async (data: SkillFormData) => {
                         >
                           <FormField
                             control={skillForm.control}
-                            name="skillId"
+                            name="skillIds"
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>Kỹ năng</FormLabel>
                                 <FormControl>
-                                  <select
-                                    {...field}
-                                    className="w-full px-3 py-2 border border-input rounded-md bg-background text-sm"
-                                  >
-                                    <option value="">Chọn kỹ năng...</option>
-                                    {availableSkills.map((s) => (
-                                      <option key={s.id} value={s.id}>
-                                        {s.name}
-                                      </option>
-                                    ))}
-                                  </select>
+                                  <div className="space-y-2">
+                                    <select
+                                      {...field}
+                                      multiple
+                                      className="w-full px-3 py-2 border border-input rounded-md bg-background text-sm h-40"
+                                      onChange={(e) => {
+                                        const selectedOptions = Array.from(e.target.selectedOptions);
+                                        const values = selectedOptions.map(option => option.value);
+                                        field.onChange(values);
+                                      }}
+                                    >
+                                      <option value="">Chọn kỹ năng...</option>
+                                      {Object.entries(groupSkillsByCategory(availableSkills))
+                                        .sort(([a], [b]) => a.localeCompare(b))
+                                        .map(([category, skills]) => (
+                                          <optgroup key={category} label={category}>
+                                            {skills
+                                              .sort((a, b) => a.name.localeCompare(b.name))
+                                              .map((s) => (
+                                                <option key={s.id} value={s.id}>
+                                                  {s.name}
+                                                </option>
+                                              ))}
+                                          </optgroup>
+                                        ))}
+                                    </select>
+                                    <p className="text-xs text-muted-foreground">
+                                      Giữ Ctrl (Cmd trên Mac) để chọn nhiều kỹ năng
+                                    </p>
+                                  </div>
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
@@ -1020,15 +1476,31 @@ const onAddSkill = async (data: SkillFormData) => {
                               <FormItem>
                                 <FormLabel>Mức độ thành thạo (1-5)</FormLabel>
                                 <FormControl>
-                                  <Input
-                                    type="number"
-                                    min="1"
-                                    max="5"
-                                    {...field}
-                                    onChange={(e) =>
-                                      field.onChange(parseInt(e.target.value))
-                                    }
-                                  />
+                                  <div className="space-y-2">
+                                    <Input
+                                      type="range"
+                                      min="1"
+                                      max="5"
+                                      step="1"
+                                      {...field}
+                                      onChange={(e) =>
+                                        field.onChange(parseInt(e.target.value))
+                                      }
+                                      className="w-full"
+                                    />
+                                    <div className="flex justify-between text-sm text-muted-foreground">
+                                      <span>1 - Cơ bản</span>
+                                      <span>3 - Trung bình</span>
+                                      <span>5 - Thành thạo</span>
+                                    </div>
+                                    <div className="text-center font-medium">
+                                      {field.value === 1 && 'Cơ bản'}
+                                      {field.value === 2 && 'Dưới trung bình'}
+                                      {field.value === 3 && 'Trung bình'}
+                                      {field.value === 4 && 'Khá tốt'}
+                                      {field.value === 5 && 'Thành thạo'}
+                                    </div>
+                                  </div>
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
@@ -1078,9 +1550,11 @@ const onAddSkill = async (data: SkillFormData) => {
               )}
             </motion.div>
           </TabsContent>
+          )}
 
           {/* Tab: CV */}
-          <TabsContent value="cvs" className="mt-6">
+          {profile?.role === 'CANDIDATE' && (
+            <TabsContent value="cvs" className="mt-6">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1159,6 +1633,7 @@ const onAddSkill = async (data: SkillFormData) => {
               </Card>
             </motion.div>
           </TabsContent>
+          )}
         </Tabs>
       </div>
     </div>

@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Upload, X, LogOut, Lock, Users, Briefcase, Building2, FileText, Settings, BarChart3 } from "lucide-react";
+import { Upload, X, LogOut, Lock, Users, Briefcase, Building2, FileText, Settings, BarChart3, MessageCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { adminAuthApi } from "@/lib/adminApi";
@@ -13,9 +13,10 @@ import AdminJobs from "@/components/admin/AdminJobs";
 import AdminCompanies from "@/components/admin/AdminCompanies";
 import AdminApplications from "@/components/admin/AdminApplications";
 import AdminMedia from "@/components/admin/AdminMedia";
+import AdminChat from "@/components/admin/AdminChat";
 
 // Define type locally (không export để tránh Fast Refresh issue)
-type AdminTab = 'dashboard' | 'users' | 'jobs' | 'companies' | 'applications' | 'media' | 'settings';
+type AdminTab = 'dashboard' | 'users' | 'jobs' | 'companies' | 'applications' | 'media' | 'chat' | 'settings';
 
 export default function AdminPage() {
   const { t } = useTranslation();
@@ -282,6 +283,7 @@ export default function AdminPage() {
     { id: 'companies' as AdminTab, label: 'Companies', icon: Building2 },
     { id: 'applications' as AdminTab, label: 'Applications', icon: FileText },
     { id: 'media' as AdminTab, label: 'Media', icon: Upload },
+    { id: 'chat' as AdminTab, label: 'Chat', icon: MessageCircle },
     { id: 'settings' as AdminTab, label: 'Settings', icon: Settings },
   ];
 
@@ -299,6 +301,8 @@ export default function AdminPage() {
         return <AdminApplications />;
       case 'media':
         return <AdminMedia />;
+      case 'chat':
+        return <AdminChat />;
       case 'settings':
         return (
           <div className="space-y-6">

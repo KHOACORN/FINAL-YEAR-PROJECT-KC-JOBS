@@ -1,0 +1,77 @@
+.custom-line-chart-tooltip {
+  background-color: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  box-shadow: var(--tw-shadow);
+  padding: 1rem;
+}
+
+.custom-line-chart-tooltip-title {
+  font-weight: bold;
+  color: hsl(var(--foreground));
+  margin-bottom: 0.25rem;
+}
+
+.custom-line-chart-tooltip-value {
+  color: hsl(var(--foreground));
+  margin-bottom: 0.5rem;
+}
+
+.custom-line-chart-tooltip-indicator {
+  display: flex;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.custom-line-chart-tooltip-indicator-color {
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-sm);
+  margin-right: 0.5rem;
+}
+
+.custom-line-chart-tooltip-indicator-label {
+  color: hsl(var(--foreground));
+}
+
+.custom-line-chart-container {
+  border-radius: calc(var(--radius) * 2);
+  border: 1px solid hsl(var(--border));
+  background-color: hsl(var(--card));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  padding: 1.5rem;
+  box-shadow: var(--tw-shadow);
+}
+
+.custom-line-chart-header {
+  margin-bottom: 1.5rem;
+}
+
+.custom-line-chart-title {
+  font-size: 1.25rem;
+  font-weight: bold;
+  margin-bottom: 0.5rem;
+  color: hsl(var(--foreground));
+}
+
+.custom-line-chart-description {
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.custom-line-chart-wrapper {
+  height: 16rem;
+}
+
+/* 
+ * Note: The following styles must remain as inline styles in the component
+ * because they are required by the Recharts library API for dynamic data visualization:
+ * - XAxis tick styles (fill color and font size)
+ * - YAxis tick styles (fill color and font size)
+ * - Legend wrapperStyle (text color)
+ * - Tooltip indicator color (dynamic based on data)
+ *
+ * These inline styles are necessary for proper dynamic theming and cannot be moved to CSS classes
+ * due to limitations in the Recharts library API.
+ */

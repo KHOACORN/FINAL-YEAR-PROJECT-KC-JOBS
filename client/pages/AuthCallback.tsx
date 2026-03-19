@@ -11,14 +11,21 @@ export default function AuthCallback() {
   useEffect(() => {
     const token = searchParams.get('token');
     const error = searchParams.get('error');
+    const errorMessage = searchParams.get('errorMessage');
+
+    console.log('AuthCallback - Token:', token);
+    console.log('AuthCallback - Error:', error);
+    console.log('AuthCallback - ErrorMessage:', errorMessage);
 
     if (error) {
-      toast.error('Đăng nhập Google thất bại. Vui lòng thử lại.');
+      console.error('OAuth error detected:', error, errorMessage);
+      toast.error(errorMessage || 'Đăng nhập Google thất bại. Vui lòng thử lại.');
       navigate('/auth/login');
       return;
     }
 
     if (!token) {
+      console.error('No token received');
       toast.error('Không nhận được token. Vui lòng thử lại.');
       navigate('/auth/login');
       return;

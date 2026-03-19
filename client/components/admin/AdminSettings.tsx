@@ -122,22 +122,18 @@ export default function AdminSettings() {
       </div>
 
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4 lg:w-[600px]">
-          <TabsTrigger value="profile">
-            <User className="h-4 w-4 mr-2" />
-            Profile
+        <TabsList className="grid w-full grid-cols-4 gap-1 p-1">
+          <TabsTrigger value="profile" className="whitespace-nowrap py-2 px-1">
+            <User className="h-4 w-4 mx-auto" />
           </TabsTrigger>
-          <TabsTrigger value="security">
-            <Lock className="h-4 w-4 mr-2" />
-            Security
+          <TabsTrigger value="security" className="whitespace-nowrap py-2 px-1">
+            <Lock className="h-4 w-4 mx-auto" />
           </TabsTrigger>
-          <TabsTrigger value="appearance">
-            <Palette className="h-4 w-4 mr-2" />
-            Appearance
+          <TabsTrigger value="appearance" className="whitespace-nowrap py-2 px-1">
+            <Palette className="h-4 w-4 mx-auto" />
           </TabsTrigger>
-          <TabsTrigger value="notifications">
-            <Bell className="h-4 w-4 mr-2" />
-            Notifications
+          <TabsTrigger value="notifications" className="whitespace-nowrap py-2 px-1">
+            <Bell className="h-4 w-4 mx-auto" />
           </TabsTrigger>
         </TabsList>
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/components/AuthProvider';
-import { companiesApi } from '@/lib/api';
+import { companiesApi, userApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -84,6 +84,7 @@ export default function CompanyManagement() {
   const [showSuccessMessage, setShowSuccessMessage] = useState(false);
   const [newlyCreatedCompany, setNewlyCreatedCompany] = useState<Company | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [createLogoFile, setCreateLogoFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
   const companyForm = useForm<CompanyFormData>({
@@ -94,19 +95,21 @@ export default function CompanyManagement() {
       location: '',
       description: '',
       size: '',
-      founded: undefined,
+      founded: null,
     },
   });
 
   useEffect(() => {
+    // Clear cached companies data
+    localStorage.removeItem('cached_companies');
     fetchCompanies();
-  }, []);
+  }, [user?.id]); // Refetch when user changes
 
   const fetchCompanies = async () => {
     try {
       setIsLoading(true);
       // Get all companies the user has access to through UserCompany relationship
-      const response = await companiesApi.getAll();
+      const response = await userApi.getUserCompanies();
       
       if (response.companies && response.companies.length > 0) {
         setCompanies(response.companies);
@@ -118,7 +121,7 @@ export default function CompanyManagement() {
           location: response.companies[0].location || '',
           description: response.companies[0].description || '',
           size: response.companies[0].size || '',
-          founded: response.companies[0].founded,
+          founded: response.companies[0].founded || null,
         });
       } else {
         setCompanies([]);
@@ -150,7 +153,39 @@ export default function CompanyManagement() {
       toast.success('Tạo công ty thành công!');
       
       if (response.company) {
-        setNewlyCreatedCompany(response.company);
+        const createdCompany = response.company;
+        
+        // Nếu có logo được chọn khi tạo công ty, upload logo sau khi tạo công ty
+        if (createLogoFile) {
+          setIsUploading(true);
+          try {
+            const formData = new FormData();
+            formData.append('logo', createLogoFile);
+            
+            const logoResponse = await fetch(`/api/companies/${createdCompany.id}/logo`, {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+              },
+              body: formData
+            });
+            
+            const logoResult = await logoResponse.json();
+            
+            if (logoResponse.ok && logoResult.company) {
+              toast.success('Logo công ty đã được cập nhật thành công!');
+              createdCompany.logoUrl = logoResult.company.logoUrl;
+            } else {
+              throw new Error(logoResult.error || 'Không thể tải lên logo');
+            }
+          } catch (error: any) {
+            toast.error(error.message || 'Không thể tải lên logo công ty');
+          } finally {
+            setIsUploading(false);
+          }
+        }
+        
+        setNewlyCreatedCompany(createdCompany);
         setShowCreateDialog(false);
         setShowSuccessMessage(true);
         fetchCompanies();
@@ -193,7 +228,8 @@ export default function CompanyManagement() {
         }
       }
       
-      // Cập nhật thông tin công ty
+      // Cập nhật thông tin công ty (không bao gồm logoUrl trong body)
+      const { name, website, description, size, founded, location } = data;
       const response: any = await fetch(`/api/companies/${selectedCompany.id}`, {
         method: 'PUT',
         headers: {
@@ -201,8 +237,12 @@ export default function CompanyManagement() {
           'Authorization': `Bearer ${localStorage.getItem('token')}`
         },
         body: JSON.stringify({
-          ...data,
-          logoUrl // Bao gồm logoUrl đã cập nhật (nếu có)
+          name,
+          website: website || null,
+          description: description || null,
+          size: size || null,
+          founded: founded || null,
+          location: location || null
         })
       }).then(res => res.json());
       
@@ -269,6 +309,39 @@ export default function CompanyManagement() {
     }
   };
 
+  const handleDeleteLogo = async () => {
+    if (!selectedCompany) return;
+    
+    if (!window.confirm('Bạn có chắc chắn muốn xóa logo công ty? Hành động này không thể hoàn tác.')) {
+      return;
+    }
+    
+    setIsUploading(true);
+    try {
+      const response = await fetch(`/api/companies/${selectedCompany.id}/logo`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        },
+      });
+      
+      const result = await response.json();
+      
+      if (response.ok && result.company) {
+        toast.success('Logo công ty đã được xóa thành công!');
+        // Cập nhật lại danh sách công ty để hiển thị logo mới
+        fetchCompanies();
+        setLogoFile(null);
+      } else {
+        throw new Error(result.error || 'Không thể xóa logo');
+      }
+    } catch (error: any) {
+      toast.error(error.message || 'Không thể xóa logo công ty');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const handleCreateJob = () => {
     if (newlyCreatedCompany) {
       navigate(`/post-job?companyId=${newlyCreatedCompany.id}`);
@@ -290,6 +363,37 @@ export default function CompanyManagement() {
     setIsEditing(false);
   };
 
+  const handleDeleteCompany = async (companyId: string) => {
+    if (!window.confirm('Bạn có chắc chắn muốn xóa công ty này? Hành động này không thể hoàn tác.')) {
+      return;
+    }
+    
+    try {
+      const response = await fetch(`/api/companies/${companyId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        },
+      });
+      
+      const result = await response.json();
+      
+      if (response.ok) {
+        toast.success('Công ty đã được xóa thành công!');
+        // Refresh the company list
+        fetchCompanies();
+        // If the deleted company was the selected one, clear the selection
+        if (selectedCompany && selectedCompany.id === companyId) {
+          setSelectedCompany(null);
+        }
+      } else {
+        throw new Error(result.error || 'Không thể xóa công ty');
+      }
+    } catch (error: any) {
+      toast.error(error.message || 'Không thể xóa công ty');
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -297,6 +401,11 @@ export default function CompanyManagement() {
       </div>
     );
   }
+
+  // Function to check if user can edit/delete a company
+  const canEditCompany = (companyId: string) => {
+    return companies.some(c => c.id === companyId);
+  };
 
   // Hiển thị thông báo thành công sau khi tạo công ty
   if (showSuccessMessage && newlyCreatedCompany) {
@@ -473,18 +582,89 @@ export default function CompanyManagement() {
                   )}
                 />
 
-                <div className="flex justify-end gap-2 pt-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowCreateDialog(false)}
-                  >
-                    Hủy
-                  </Button>
-                  <Button type="submit">
-                    <Plus className="mr-2 h-4 w-4" />
-                    Tạo công ty
-                  </Button>
+                <div className="space-y-4">
+                  {/* Upload logo when creating company */}
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Logo công ty</label>
+                    <div className="flex items-center gap-4">
+                      <label 
+                        className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+                        aria-label="Upload company logo"
+                      >
+                        <Upload className="h-4 w-4" />
+                        Chọn logo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              if (file.size > 5 * 1024 * 1024) {
+                                toast.error('Kích thước logo không được vượt quá 5MB');
+                                return;
+                              }
+                              if (!file.type.startsWith('image/')) {
+                                toast.error('Vui lòng chọn file ảnh');
+                                return;
+                              }
+                              setCreateLogoFile(file);
+                            }
+                          }}
+                          aria-label="Select company logo file"
+                        />
+                      </label>
+                      <p className="text-xs text-muted-foreground">
+                        Chọn ảnh logo công ty (tối đa 5MB)
+                      </p>
+                    </div>
+                    
+                    {createLogoFile && (
+                      <div className="p-3 border rounded-lg bg-muted/50 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <File className="h-5 w-5 text-muted-foreground" />
+                          <span className="text-sm font-medium">{createLogoFile.name}</span>
+                          <span className="text-xs text-muted-foreground">
+                            ({(createLogoFile.size / 1024 / 1024).toFixed(2)} MB)
+                          </span>
+                        </div>
+                        <Button 
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setCreateLogoFile(null)}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="flex justify-end gap-2 pt-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setShowCreateDialog(false);
+                        setCreateLogoFile(null); // Clear logo file when closing dialog
+                      }}
+                    >
+                      Hủy
+                    </Button>
+                    <Button type="submit" disabled={isUploading}>
+                      {isUploading ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Đang tạo...
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="mr-2 h-4 w-4" />
+                          Tạo công ty
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
               </form>
             </Form>
@@ -563,11 +743,28 @@ export default function CompanyManagement() {
                             </p>
                           )}
                         </div>
-                        {selectedCompany?.id === company.id && (
-                          <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center">
-                            <CheckCircle className="h-4 w-4 text-primary-foreground" />
-                          </div>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {selectedCompany?.id === company.id && (
+                            <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center">
+                              <CheckCircle className="h-4 w-4 text-primary-foreground" />
+                            </div>
+                          )}
+                          {/* Delete button - only show for companies user owns */}
+                          {canEditCompany(company.id) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteCompany(company.id);
+                            }}
+                            aria-label="Xóa công ty"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                          )}
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
@@ -602,20 +799,36 @@ export default function CompanyManagement() {
                         </div>
                       )}
                       
-                      {/* Upload button overlay */}
-                      <label 
-                        className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-lg opacity-0 hover:opacity-100 transition-opacity cursor-pointer"
-                        aria-label="Upload company logo"
-                      >
-                        <Upload className="h-6 w-6 text-white" />
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={handleLogoChange}
-                          aria-label="Select company logo file"
-                        />
-                      </label>
+                      {/* Upload and delete buttons overlay - only for companies user owns */}
+                      {canEditCompany(selectedCompany.id) && (
+                      <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 rounded-lg opacity-0 hover:opacity-100 transition-opacity">
+                        <label 
+                          className="p-2 bg-primary/80 rounded-full cursor-pointer"
+                          aria-label="Upload company logo"
+                        >
+                          <Upload className="h-4 w-4 text-white" />
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handleLogoChange}
+                            aria-label="Select company logo file"
+                          />
+                        </label>
+                        {selectedCompany?.logoUrl && (
+                          <button 
+                            className="p-2 bg-red-500/80 rounded-full cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteLogo();
+                            }}
+                            aria-label="Delete company logo"
+                          >
+                            <X className="h-4 w-4 text-white" />
+                          </button>
+                        )}
+                      </div>
+                      )}
                     </div>
                     
                     <div className="flex-1">
@@ -635,10 +848,17 @@ export default function CompanyManagement() {
                   </div>
                   
                   {!isEditing && (
-                    <Button onClick={() => setIsEditing(true)}>
-                      <Edit2 className="mr-2 h-4 w-4" />
-                      Chỉnh sửa
-                    </Button>
+                    canEditCompany(selectedCompany.id) ? (
+                      <Button onClick={() => setIsEditing(true)}>
+                        <Edit2 className="mr-2 h-4 w-4" />
+                        Chỉnh sửa
+                      </Button>
+                    ) : (
+                      <Button variant="outline" disabled>
+                        <Edit2 className="mr-2 h-4 w-4" />
+                        Chỉ xem
+                      </Button>
+                    )
                   )}
                 </div>
               </CardHeader>
@@ -697,26 +917,45 @@ export default function CompanyManagement() {
                               <Building2 className="h-8 w-8 text-muted-foreground" />
                             </div>
                           )}
+                                                
+                          {/* Delete button for existing logo - only for companies user owns */}
+                          {canEditCompany(selectedCompany.id) && selectedCompany?.logoUrl && (
+                            <button 
+                              className="absolute -top-2 -right-2 p-1.5 bg-red-500 text-white rounded-full shadow-md hover:bg-red-600"
+                              onClick={handleDeleteLogo}
+                              aria-label="Delete company logo"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          )}
                         </div>
-                        
+                                              
                         <div>
-                          <label 
-                            className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
-                            aria-label="Upload company logo"
-                          >
-                            <Upload className="h-4 w-4" />
-                            Chọn logo
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              onChange={handleLogoChange}
-                              aria-label="Select company logo file"
-                            />
-                          </label>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Chọn ảnh logo công ty (tối đa 5MB)
-                          </p>
+                          {canEditCompany(selectedCompany.id) ? (
+                            <>
+                              <label 
+                                className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+                                aria-label="Upload company logo"
+                              >
+                                <Upload className="h-4 w-4" />
+                                Chọn logo
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={handleLogoChange}
+                                  aria-label="Select company logo file"
+                                />
+                              </label>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                Chọn ảnh logo công ty (tối đa 5MB)
+                              </p>
+                            </>
+                          ) : (
+                            <div className="text-sm text-muted-foreground">
+                              Không có quyền chỉnh sửa logo
+                            </div>
+                          )}
                         </div>
                       </div>
                       
@@ -832,43 +1071,65 @@ export default function CompanyManagement() {
                       />
 
                       <div className="flex justify-end gap-2 pt-4">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => {
-                            setIsEditing(false);
-                            if (selectedCompany) {
-                              companyForm.reset({
-                                name: selectedCompany.name,
-                                website: selectedCompany.website || '',
-                                location: selectedCompany.location || '',
-                                description: selectedCompany.description || '',
-                                size: selectedCompany.size || '',
-                                founded: selectedCompany.founded,
-                              });
-                              setLogoFile(null); // Clear logo file when canceling
-                            }
-                          }}
-                        >
-                          <X className="mr-2 h-4 w-4" />
-                          Hủy
-                        </Button>
-                        <Button 
-                          type="submit"
-                          disabled={isUploading}
-                        >
-                          {isUploading ? (
-                            <>
-                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                              Đang tải lên...
-                            </>
-                          ) : (
-                            <>
-                              <Save className="mr-2 h-4 w-4" />
-                              Lưu thay đổi
-                            </>
-                          )}
-                        </Button>
+                        {canEditCompany(selectedCompany.id) ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              setIsEditing(false);
+                              if (selectedCompany) {
+                                companyForm.reset({
+                                  name: selectedCompany.name,
+                                  website: selectedCompany.website || '',
+                                  location: selectedCompany.location || '',
+                                  description: selectedCompany.description || '',
+                                  size: selectedCompany.size || '',
+                                  founded: selectedCompany.founded || null,
+                                });
+                                setLogoFile(null); // Clear logo file when canceling
+                              }
+                            }}
+                          >
+                            <X className="mr-2 h-4 w-4" />
+                            Hủy
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={true}
+                          >
+                            <X className="mr-2 h-4 w-4" />
+                            Không thể hủy
+                          </Button>
+                        )}
+                        {canEditCompany(selectedCompany.id) ? (
+                          <Button 
+                            type="submit"
+                            disabled={isUploading}
+                          >
+                            {isUploading ? (
+                              <>
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                Đang tải lên...
+                              </>
+                            ) : (
+                              <>
+                                <Save className="mr-2 h-4 w-4" />
+                                Lưu thay đổi
+                              </>
+                            )}
+                          </Button>
+                        ) : (
+                          <Button 
+                            type="button"
+                            variant="outline"
+                            disabled={true}
+                          >
+                            <Save className="mr-2 h-4 w-4" />
+                            Không có quyền chỉnh sửa
+                          </Button>
+                        )}
                       </div>
                     </form>
                   </Form>
@@ -1084,18 +1345,89 @@ export default function CompanyManagement() {
                 )}
               />
 
-              <div className="flex justify-end gap-2 pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowCreateDialog(false)}
-                >
-                  Hủy
-                </Button>
-                <Button type="submit">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Tạo công ty
-                </Button>
+              <div className="space-y-4">
+                {/* Upload logo when creating company */}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Logo công ty</label>
+                  <div className="flex items-center gap-4">
+                    <label 
+                      className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+                      aria-label="Upload company logo"
+                    >
+                      <Upload className="h-4 w-4" />
+                      Chọn logo
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            if (file.size > 5 * 1024 * 1024) {
+                              toast.error('Kích thước logo không được vượt quá 5MB');
+                              return;
+                            }
+                            if (!file.type.startsWith('image/')) {
+                              toast.error('Vui lòng chọn file ảnh');
+                              return;
+                            }
+                            setCreateLogoFile(file);
+                          }
+                        }}
+                        aria-label="Select company logo file"
+                      />
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      Chọn ảnh logo công ty (tối đa 5MB)
+                    </p>
+                  </div>
+                  
+                  {createLogoFile && (
+                    <div className="p-3 border rounded-lg bg-muted/50 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <File className="h-5 w-5 text-muted-foreground" />
+                        <span className="text-sm font-medium">{createLogoFile.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          ({(createLogoFile.size / 1024 / 1024).toFixed(2)} MB)
+                        </span>
+                      </div>
+                      <Button 
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCreateLogoFile(null)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                
+                <div className="flex justify-end gap-2 pt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setShowCreateDialog(false);
+                      setCreateLogoFile(null); // Clear logo file when closing dialog
+                    }}
+                  >
+                    Hủy
+                  </Button>
+                  <Button type="submit" disabled={isUploading}>
+                    {isUploading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Đang tạo...
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="mr-2 h-4 w-4" />
+                        Tạo công ty
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             </form>
           </Form>

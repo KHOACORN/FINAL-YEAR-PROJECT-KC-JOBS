@@ -7,6 +7,7 @@ import {
   createSkill,
   updateSkill,
   deleteSkill,
+  seedSkills,
 } from '../controllers/skillsController';
 
 const router = Router();
@@ -19,5 +20,8 @@ router.get('/:id', getSkillById);
 router.post('/', requireAuth, requireRole([Role.ADMIN]), createSkill);
 router.put('/:id', requireAuth, requireRole([Role.ADMIN]), updateSkill);
 router.delete('/:id', requireAuth, requireRole([Role.ADMIN]), deleteSkill);
+
+// Seed skills route (admin only)
+router.post('/seed', requireAuth, requireRole([Role.ADMIN]), seedSkills);
 
 export default router;

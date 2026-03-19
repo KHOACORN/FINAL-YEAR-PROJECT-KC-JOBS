@@ -11,10 +11,13 @@ import {
   DollarSign, 
   Clock, 
   Star,
-  ExternalLink
+  ExternalLink,
+  RefreshCw,
+  AlertCircle
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 
 interface Job {
   id: string;
@@ -22,24 +25,26 @@ interface Job {
   company: {
     id: string;
     name: string;
-    logo?: string;
+    logoUrl?: string;
   };
   location: string;
-  salaryRange: string;
+  salaryMin?: number;
+  salaryMax?: number;
   type: string;
   experienceLevel: string;
-  skills: string[];
-  postedAt: string;
+  skills: Array<{name: string}>;
+  createdAt: string;
   matchScore?: number;
 }
 
 export default function CandidateJobSuggestions() {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const navigate = useNavigate();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [userSkills, setUserSkills] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (user?.role === 'CANDIDATE') {
@@ -50,90 +55,106 @@ export default function CandidateJobSuggestions() {
   const fetchCandidateData = async () => {
     try {
       setLoading(true);
+      setError(null);
+      
+      console.log('[CandidateJobSuggestions] Fetching candidate data for user:', user?.id);
       
       // Fetch user skills
       const skillsResponse = await userApi.getMySkills();
       const skills = skillsResponse.data?.map((skill: any) => skill.skill.name) || [];
       setUserSkills(skills);
+      console.log('[CandidateJobSuggestions] User skills:', skills);
       
-      // Fetch recommended jobs
-      const jobsResponse = await jobsApi.getAll({});
-      // In a real app, this would be a recommendation API
-      // For demo, we'll use sample data
-      const sampleJobs: Job[] = [
-        {
-          id: '1',
-          title: 'Senior Frontend Developer',
-          company: {
-            id: '1',
-            name: 'TechCorp Việt Nam',
-            logo: ''
-          },
-          location: 'Hà Nội',
-          salaryRange: '25-35 triệu',
-          type: t("job.type.full_time", "Toàn thời gian"),
-          experienceLevel: 'Senior',
-          skills: ['React', 'JavaScript', 'TypeScript', 'CSS'],
-          postedAt: '2 ngày trước',
-          matchScore: 95
+      // Fetch recommended jobs from API
+      console.log('[CandidateJobSuggestions] Fetching recommendations from /api/user/recommendations');
+      const response = await fetch('/api/user/recommendations', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
         },
-        {
-          id: '2',
-          title: 'Fullstack Developer',
-          company: {
-            id: '2',
-            name: 'Startup HCM',
-            logo: ''
-          },
-          location: 'Hồ Chí Minh',
-          salaryRange: '20-30 triệu',
-          type: t("job.type.full_time", "Toàn thời gian"),
-          experienceLevel: 'Mid-level',
-          skills: ['React', 'Node.js', 'MongoDB', 'AWS'],
-          postedAt: '1 tuần trước',
-          matchScore: 88
-        },
-        {
-          id: '3',
-          title: 'Frontend Developer',
-          company: {
-            id: '3',
-            name: 'Design Studio Đà Nẵng',
-            logo: ''
-          },
-          location: 'Đà Nẵng',
-          salaryRange: '18-25 triệu',
-          type: t("job.type.full_time", "Toàn thời gian"),
-          experienceLevel: 'Junior',
-          skills: ['Vue.js', 'JavaScript', 'CSS', 'HTML'],
-          postedAt: '3 ngày trước',
-          matchScore: 82
-        },
-        {
-          id: '4',
-          title: 'UI/UX Designer',
-          company: {
-            id: '4',
-            name: 'Creative Agency',
-            logo: ''
-          },
-          location: 'Hà Nội',
-          salaryRange: '22-28 triệu',
-          type: t("job.type.full_time", "Toàn thời gian"),
-          experienceLevel: 'Mid-level',
-          skills: ['Figma', 'Adobe XD', 'Prototyping', 'User Research'],
-          postedAt: '5 ngày trước',
-          matchScore: 91
-        }
-      ];
+      });
       
-      setJobs(sampleJobs);
+      console.log('[CandidateJobSuggestions] Response status:', response.status);
+      
+      if (response.ok) {
+        const data = await response.json();
+        console.log('[CandidateJobSuggestions] Recommended jobs from API:', data.data?.length || 0);
+        console.log('[CandidateJobSuggestions] Raw job data:', JSON.stringify(data.data, null, 2));
+        
+        // Format jobs data to match our interface - use backend's matchScore
+        const formattedJobs: Job[] = data.data.map((job: any) => ({
+          id: job.id,
+          title: job.title,
+          company: {
+            id: job.company.id,
+            name: job.company.name,
+            logoUrl: job.company.logoUrl,
+          },
+          location: job.location,
+          salaryMin: job.salaryMin,
+          salaryMax: job.salaryMax,
+          type: job.type,
+          experienceLevel: job.experienceLevel,
+          skills: job.skills || [],
+          createdAt: job.createdAt,
+          // Use backend's matchScore (includes both skill and location matching)
+          matchScore: job.matchScore || calculateMatchScore(job.skills || [], skills),
+        }));
+        setJobs(formattedJobs);
+        console.log('[CandidateJobSuggestions] Formatted jobs count:', formattedJobs.length);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('[CandidateJobSuggestions] API error:', response.status, errorData);
+        throw new Error(errorData.error || 'Failed to fetch recommendations');
+      }
     } catch (error) {
-      console.error('Error fetching candidate data:', error);
+      console.error('[CandidateJobSuggestions] Error fetching candidate data:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Không thể tải đề xuất công việc';
+      setError(errorMessage);
+      toast.error(errorMessage);
       setJobs([]);
     } finally {
       setLoading(false);
     }
+  };
+
+  // Simple function to calculate match score based on skills
+  const calculateMatchScore = (jobSkills: Array<{name: string}>, userSkills: string[]): number => {
+    if (jobSkills.length === 0) return 0;
+    
+    const matchingSkills = jobSkills.filter(skill => 
+      userSkills.includes(skill.name)
+    ).length;
+    
+    return Math.round((matchingSkills / jobSkills.length) * 100);
+  };
+
+  const formatSalary = (min?: number, max?: number): string => {
+    if (!min && !max) return 'Thỏa thuận';
+    
+    if (min && max) {
+      const minFormatted = (min / 1000000).toFixed(0);
+      const maxFormatted = (max / 1000000).toFixed(0);
+      return `${minFormatted} - ${maxFormatted} triệu`;
+    }
+    
+    if (min) {
+      return `Từ ${(min / 1000000).toFixed(0)} triệu`;
+    }
+    
+    return `Đến ${(max! / 1000000).toFixed(0)} triệu`;
+  };
+
+  const formatDate = (dateString: string): string => {
+    const now = new Date();
+    const created = new Date(dateString);
+    const diffInDays = Math.floor((now.getTime() - created.getTime()) / (1000 * 60 * 60 * 24));
+    
+    if (diffInDays === 0) return 'Hôm nay';
+    if (diffInDays === 1) return '1 ngày trước';
+    if (diffInDays < 7) return `${diffInDays} ngày trước`;
+    if (diffInDays < 30) return `${Math.floor(diffInDays / 7)} tuần trước`;
+    return `${Math.floor(diffInDays / 30)} tháng trước`;
   };
 
   const handleViewJob = (jobId: string) => {
@@ -169,12 +190,67 @@ export default function CandidateJobSuggestions() {
           <Briefcase className="h-6 w-6 text-primary" />
           {t("candidate.suggestions.title", "Công việc phù hợp với bạn")}
         </h2>
-        <Badge variant="secondary" className="text-sm">
-          {t("candidate.suggestions.jobs_count", "{{count}} công việc", { count: jobs.length })}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant="secondary" className="text-sm">
+            {t("candidate.suggestions.jobs_count", "{{count}} công việc", { count: jobs.length })}
+          </Badge>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchCandidateData}
+            disabled={loading}
+            title="Làm mới danh sách gợi ý"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          </Button>
+        </div>
       </div>
 
-      {jobs.length > 0 ? (
+      {error && jobs.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+            <AlertCircle className="h-12 w-12 text-destructive mb-4" />
+            <h3 className="text-lg font-semibold mb-2">Không thể tải dữ liệu</h3>
+            <p className="text-muted-foreground mb-4">{error}</p>
+            <Button onClick={fetchCandidateData}>
+              Thử lại
+            </Button>
+          </CardContent>
+        </Card>
+      ) : jobs.length === 0 && !loading ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+            <Briefcase className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold mb-2">Chưa có công việc phù hợp</h3>
+            <p className="text-muted-foreground mb-4">
+              Có thể do một trong các nguyên nhân sau:
+            </p>
+            <div className="text-left space-y-2 mb-6 max-w-md">
+              <div className="flex items-start gap-2">
+                <span className="text-red-500 font-bold">•</span>
+                <p className="text-sm">Bạn chưa cập nhật kỹ năng trong hồ sơ</p>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-red-500 font-bold">•</span>
+                <p className="text-sm">Chưa có công việc nào phù hợp với kỹ năng của bạn</p>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-red-500 font-bold">•</span>
+                <p className="text-sm">Tất cả công việc phù hợp bạn đã ứng tuyển rồi</p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button onClick={() => navigate('/profile')}>
+                Cập nhật hồ sơ và kỹ năng
+              </Button>
+              <Button variant="outline" onClick={fetchCandidateData}>
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Làm mới
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : jobs.length > 0 ? (
         <div className="space-y-4">
           {jobs.map((job, index) => (
             <motion.div
@@ -216,11 +292,11 @@ export default function CandidateJobSuggestions() {
                       </div>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <DollarSign className="h-4 w-4" />
-                        <span>{job.salaryRange}</span>
+                        <span>{formatSalary(job.salaryMin, job.salaryMax)}</span>
                       </div>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Clock className="h-4 w-4" />
-                        <span>{job.postedAt}</span>
+                        <span>{formatDate(job.createdAt)}</span>
                       </div>
                     </div>
                     
@@ -229,10 +305,10 @@ export default function CandidateJobSuggestions() {
                         {job.skills.slice(0, 5).map((skill, idx) => (
                           <Badge 
                             key={idx} 
-                            variant={userSkills.includes(skill) ? "default" : "outline"} 
+                            variant={userSkills.includes(skill.name) ? "default" : "outline"} 
                             className="text-xs"
                           >
-                            {skill}
+                            {skill.name}
                           </Badge>
                         ))}
                         {job.skills.length > 5 && (
@@ -247,7 +323,7 @@ export default function CandidateJobSuggestions() {
                       <Button 
                         onClick={() => {
                           console.log('View job button clicked, job id:', job.id);
-                          handleViewJob(job.id.toString());
+                          handleViewJob(job.id);
                         }}
                         size="sm"
                         className="flex-1"
@@ -276,9 +352,15 @@ export default function CandidateJobSuggestions() {
             <p className="text-muted-foreground mb-4">
               Hãy cập nhật hồ sơ và kỹ năng của bạn để nhận được công việc phù hợp.
             </p>
-            <Button onClick={() => navigate('/profile')}>
-              Cập nhật hồ sơ
-            </Button>
+            <div className="flex gap-2">
+              <Button onClick={() => navigate('/profile')}>
+                Cập nhật hồ sơ
+              </Button>
+              <Button variant="outline" onClick={fetchCandidateData}>
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Làm mới
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}

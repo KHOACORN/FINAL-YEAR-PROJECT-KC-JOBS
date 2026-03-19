@@ -2,8 +2,7 @@ import type { RequestHandler } from "express";
 import { prisma } from "../lib/prisma";
 import { z } from "zod";
 import multer from 'multer';
-import * as path from 'path';
-import * as fs from 'fs';
+import { companyLogoStorage, cloudinary } from '../config/cloudinary';
 
 const companySchema = z.object({
   name: z.string().min(2),
@@ -16,23 +15,9 @@ const companySchema = z.object({
   industryId: z.string().optional().nullable(),
 });
 
-// Configure multer for company logo uploads
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const uploadPath = 'uploads/company-logos';
-    if (!fs.existsSync(uploadPath)) {
-      fs.mkdirSync(uploadPath, { recursive: true });
-    }
-    cb(null, uploadPath);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, 'logo-' + uniqueSuffix + path.extname(file.originalname));
-  }
-});
-
+// Configure multer for company logo uploads using Cloudinary
 const upload = multer({
-  storage,
+  storage: companyLogoStorage,
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
   fileFilter: (req, file, cb) => {
     if (file.mimetype.startsWith('image/')) {
@@ -113,6 +98,19 @@ export const getCompanyById: RequestHandler = async (req, res) => {
       where: { id },
       include: {
         industry: true,
+        jobs: {
+          where: {
+            isActive: true
+          },
+          include: {
+            skills: {
+              include: {
+                skill: true
+              }
+            },
+            applications: true
+          }
+        }
       }
     });
 
@@ -294,9 +292,70 @@ export const uploadCompanyLogo: RequestHandler = async (req, res) => {
       return res.status(403).json({ error: 'Not authorized to update this company' });
     }
 
-    // Generate file URL
-    const fileUrl = `/uploads/company-logos/${req.file.filename}`;
-    console.log(`[DEBUG] Generated file URL: ${fileUrl}`);
+    // Get Cloudinary URL from uploaded file
+    const fileUrl = (req.file as any).path; // Cloudinary returns the full URL
+    console.log(`[DEBUG] Generated Cloudinary URL: ${fileUrl}`);
+
+    // If the company already has a logo, delete the old one from Cloudinary
+    if (company.logoUrl) {
+      try {
+        let publicId = null;
+        
+        // Check if the URL is a valid Cloudinary URL
+        if (company.logoUrl.includes('cloudinary.com')) {
+          try {
+            // Extract public ID from the old logo URL
+            const url = new URL(company.logoUrl);
+            const pathParts = url.pathname.split('/');
+            
+            // Look for the 'upload' part and get the next part which contains the public ID
+            const uploadIndex = pathParts.indexOf('upload');
+            if (uploadIndex !== -1 && uploadIndex + 1 < pathParts.length) {
+              let extractedPublicId = pathParts[uploadIndex + 1];
+              
+              // If the part looks like a version (starts with 'v' followed by numbers), get the next part instead
+              if (extractedPublicId && extractedPublicId.startsWith('v') && !isNaN(Number(extractedPublicId.substring(1)))) {
+                if (uploadIndex + 2 < pathParts.length) {
+                  extractedPublicId = pathParts[uploadIndex + 2];
+                }
+              }
+              
+              // Remove extension if present
+              if (extractedPublicId) {
+                publicId = extractedPublicId.split('.')[0];
+              }
+            }
+          } catch (urlError) {
+            console.error('Error parsing Cloudinary URL:', urlError);
+            // If URL parsing fails, try to extract from the end of the URL
+            const parts = company.logoUrl.split('/');
+            const lastPart = parts[parts.length - 1];
+            publicId = lastPart.split('.')[0]; // Remove extension
+          }
+        } else {
+          // If it's not a Cloudinary URL, skip deletion
+          console.log('Skipping Cloudinary deletion for non-Cloudinary URL:', company.logoUrl);
+        }
+        
+        // Delete from Cloudinary if we have a valid public ID
+        if (publicId) {
+          await new Promise((resolve, reject) => {
+            cloudinary.uploader.destroy(publicId, (result, error) => {
+              if (error) {
+                console.error('Error deleting old image from Cloudinary:', error);
+                // Continue with the update even if Cloudinary deletion fails
+              } else {
+                console.log('Successfully deleted old image from Cloudinary:', result);
+              }
+              resolve(result);
+            });
+          });
+        }
+      } catch (cloudinaryError) {
+        console.error('Unexpected error during old image Cloudinary deletion:', cloudinaryError);
+        // Continue with the update even if Cloudinary deletion fails
+      }
+    }
 
     // Update company with new logo URL
     const updatedCompany = await prisma.company.update({
@@ -314,6 +373,260 @@ export const uploadCompanyLogo: RequestHandler = async (req, res) => {
     });
   } catch (error) {
     console.error('[ERROR] Error uploading company logo:', error);
+    return res.status(500).json({ error: 'Failed to upload company logo' });
+  }
+};
+
+// Delete company logo
+export const deleteCompanyLogo: RequestHandler = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = (req as any).user as { userId: string, role: string };
+    
+    console.log(`[DEBUG] Delete logo request for company ID: ${id}`);
+    console.log(`[DEBUG] User ID: ${user.userId}, Role: ${user.role}`);
+    
+    // Find the company
+    const company = await prisma.company.findUnique({
+      where: { id },
+    });
+
+    if (!company) {
+      console.log(`[ERROR] Company not found for ID: ${id}`);
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    // Check authorization
+    const userWithCompany = await prisma.user.findUnique({
+      where: { id: user.userId },
+      include: { userCompanies: { include: { company: true } } },
+    });
+
+    // Check if user has access to the company
+    const hasCompanyAccess = userWithCompany?.userCompanies?.some(uc => uc.companyId === id);
+    if (user.role !== 'ADMIN' && !hasCompanyAccess) {
+      console.log(`[ERROR] User ${user.userId} not authorized to update company ${id}`);
+      return res.status(403).json({ error: 'Not authorized to update this company' });
+    }
+
+    // If company has a logo URL, try to delete it from Cloudinary
+    if (company.logoUrl) {
+      try {
+        let publicId = null;
+        
+        // Check if the URL is a valid Cloudinary URL
+        if (company.logoUrl.includes('cloudinary.com')) {
+          try {
+            // Extract public ID from Cloudinary URL
+            // Cloudinary URLs typically follow the format: https://res.cloudinary.com/[cloud_name]/image/upload/[version]/[public_id].[extension]
+            const url = new URL(company.logoUrl);
+            const pathParts = url.pathname.split('/');
+            
+            // Look for the 'upload' part and get the next part which contains the public ID
+            const uploadIndex = pathParts.indexOf('upload');
+            if (uploadIndex !== -1 && uploadIndex + 1 < pathParts.length) {
+              let extractedPublicId = pathParts[uploadIndex + 1];
+              
+              // If the part looks like a version (starts with 'v' followed by numbers), get the next part instead
+              if (extractedPublicId && extractedPublicId.startsWith('v') && !isNaN(Number(extractedPublicId.substring(1)))) {
+                if (uploadIndex + 2 < pathParts.length) {
+                  extractedPublicId = pathParts[uploadIndex + 2];
+                }
+              }
+              
+              // Remove extension if present
+              if (extractedPublicId) {
+                publicId = extractedPublicId.split('.')[0];
+              }
+            }
+          } catch (urlError) {
+            console.error('Error parsing Cloudinary URL:', urlError);
+            // If URL parsing fails, try to extract from the end of the URL
+            const parts = company.logoUrl.split('/');
+            const lastPart = parts[parts.length - 1];
+            publicId = lastPart.split('.')[0]; // Remove extension
+          }
+        } else {
+          // If it's not a Cloudinary URL, skip deletion
+          console.log('Skipping Cloudinary deletion for non-Cloudinary URL:', company.logoUrl);
+        }
+        
+        // Delete from Cloudinary if we have a valid public ID
+        if (publicId) {
+          await new Promise((resolve, reject) => {
+            cloudinary.uploader.destroy(publicId, (result, error) => {
+              if (error) {
+                console.error('Error deleting image from Cloudinary:', error);
+                // Continue with the deletion even if Cloudinary deletion fails
+              } else {
+                console.log('Successfully deleted image from Cloudinary:', result);
+              }
+              resolve(result);
+            });
+          });
+        }
+      } catch (cloudinaryError) {
+        console.error('Unexpected error during Cloudinary deletion:', cloudinaryError);
+        // Continue with the deletion even if Cloudinary deletion fails
+      }
+    }
+
+    // Update company to remove logo URL
+    const updatedCompany = await prisma.company.update({
+      where: { id },
+      data: {
+        logoUrl: null,
+      },
+    });
+
+    console.log(`[SUCCESS] Logo deleted successfully for company ${id}`);
+    return res.json({ 
+      message: 'Company logo deleted successfully',
+      company: updatedCompany
+    });
+  } catch (error) {
+    console.error('[ERROR] Error deleting company logo:', error);
+    return res.status(500).json({ error: 'Failed to delete company logo' });
+  }
+};
+
+// Delete company
+export const deleteCompany: RequestHandler = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = (req as any).user as { userId: string, role: string };
+    
+    console.log(`[DEBUG] Delete company request for ID: ${id}`);
+    console.log(`[DEBUG] User ID: ${user.userId}, Role: ${user.role}`);
+    
+    // Find the company
+    const company = await prisma.company.findUnique({
+      where: { id },
+    });
+
+    if (!company) {
+      console.log(`[ERROR] Company not found for ID: ${id}`);
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    // Check authorization - only admin or company owner can delete
+    if (user.role !== 'ADMIN') {
+      // Check if user has access to the company through UserCompany relationship
+      const userWithCompany = await prisma.user.findUnique({
+        where: { id: user.userId },
+        include: { userCompanies: { include: { company: true } } },
+      });
+
+      const hasCompanyAccess = userWithCompany?.userCompanies?.some(uc => uc.companyId === id);
+      if (!hasCompanyAccess) {
+        console.log(`[ERROR] User ${user.userId} not authorized to delete company ${id}`);
+        return res.status(403).json({ error: 'Not authorized to delete this company' });
+      }
+    }
+    
+    // Check if company has any jobs associated with it
+    const companyWithJobs = await prisma.company.findUnique({
+      where: { id },
+      include: {
+        jobs: {
+          select: {
+            id: true
+          }
+        }
+      }
+    });
+    
+    if (companyWithJobs && companyWithJobs.jobs.length > 0) {
+      return res.status(400).json({ 
+        error: 'Cannot delete company with active jobs. Please delete all jobs first.' 
+      });
+    }
+    
+    // If company has a logo and it's a Cloudinary URL, try to delete it from Cloudinary
+    if (company.logoUrl && company.logoUrl.includes('cloudinary.com')) {
+      try {
+        let publicId = null;
+        
+        // Extract public ID from Cloudinary URL
+        const url = new URL(company.logoUrl);
+        const pathParts = url.pathname.split('/');
+        
+        // Look for the 'upload' part and get the next part which contains the public ID
+        const uploadIndex = pathParts.indexOf('upload');
+        if (uploadIndex !== -1 && uploadIndex + 1 < pathParts.length) {
+          let extractedPublicId = pathParts[uploadIndex + 1];
+          
+          // If the part looks like a version (starts with 'v' followed by numbers), get the next part instead
+          if (extractedPublicId && extractedPublicId.startsWith('v') && !isNaN(Number(extractedPublicId.substring(1)))) {
+            if (uploadIndex + 2 < pathParts.length) {
+              extractedPublicId = pathParts[uploadIndex + 2];
+            }
+          }
+          
+          // Remove extension if present
+          if (extractedPublicId) {
+            publicId = extractedPublicId.split('.')[0];
+          }
+        }
+        
+        // Delete from Cloudinary if we have a valid public ID
+        if (publicId) {
+          await new Promise((resolve, reject) => {
+            cloudinary.uploader.destroy(publicId, (result, error) => {
+              if (error) {
+                console.error('Error deleting company logo from Cloudinary:', error);
+                // Continue with the deletion even if Cloudinary deletion fails
+              } else {
+                console.log('Successfully deleted company logo from Cloudinary:', result);
+              }
+              resolve(result);
+            });
+          });
+        }
+      } catch (cloudinaryError) {
+        console.error('Unexpected error during Cloudinary logo deletion:', cloudinaryError);
+        // Continue with the deletion even if Cloudinary deletion fails
+      }
+    }
+    
+    // Delete the company
+    await prisma.company.delete({ where: { id } });
+    
+    console.log(`[SUCCESS] Company deleted successfully: ${id}`);
+    return res.json({ 
+      message: 'Company deleted successfully'
+    });
+  } catch (error) {
+    console.error('[ERROR] Error deleting company:', error);
+    return res.status(500).json({ error: 'Failed to delete company' });
+  }
+};
+
+// Upload company logo temporarily (before company creation)
+export const uploadLogoTemp: RequestHandler = async (req, res) => {
+  try {
+    const user = (req as any).user as { userId: string, role: string };
+    
+    console.log(`[DEBUG] Upload temporary logo request`);
+    console.log(`[DEBUG] User ID: ${user.userId}, Role: ${user.role}`);
+    
+    // Check if file was uploaded
+    if (!req.file) {
+      console.log(`[ERROR] No file uploaded`);
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    // Get Cloudinary URL from uploaded file
+    const fileUrl = (req.file as any).path; // Cloudinary returns the full URL
+    console.log(`[DEBUG] Generated Cloudinary URL: ${fileUrl}`);
+
+    console.log(`[SUCCESS] Logo uploaded successfully to temp storage`);
+    return res.json({ 
+      message: 'Company logo uploaded successfully',
+      imageUrl: fileUrl
+    });
+  } catch (error) {
+    console.error('[ERROR] Error uploading temporary company logo:', error);
     return res.status(500).json({ error: 'Failed to upload company logo' });
   }
 };

@@ -131,21 +131,21 @@ export default function AdminContactMessages() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">{t('admin.contact.title')}</h1>
-        <p className="text-muted-foreground">{t('admin.contact.subtitle')}</p>
+        <h1 className="text-2xl sm:text-3xl font-bold">{t('admin.contact.title')}</h1>
+        <p className="text-muted-foreground text-sm sm:text-base">{t('admin.contact.subtitle')}</p>
       </div>
 
       <Card className="border-0 shadow-none">
         <CardHeader className="px-0">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                 <MessageSquare className="h-5 w-5 text-primary" />
                 {t('admin.contact.title')}
               </CardTitle>
-              <CardDescription>{t('admin.contact.subtitle')}</CardDescription>
+              <CardDescription className="text-xs sm:text-sm">{t('admin.contact.subtitle')}</CardDescription>
             </div>
-            <Button onClick={fetchMessages} className="flex items-center gap-2">
+            <Button onClick={fetchMessages} className="flex items-center gap-2 w-full sm:w-auto text-sm sm:text-base">
               <RefreshCw className="h-4 w-4" />
               {t('admin.contact.refresh')}
             </Button>
@@ -153,8 +153,8 @@ export default function AdminContactMessages() {
         </CardHeader>
         <CardContent className="px-0">
           {/* Filters */}
-          <div className="flex flex-col md:flex-row gap-4 mb-6">
-            <div className="relative flex-1">
+          <div className="flex flex-col gap-4 mb-6">
+            <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder={t('admin.contact.search_placeholder')}
@@ -164,7 +164,7 @@ export default function AdminContactMessages() {
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full md:w-40">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -209,16 +209,16 @@ export default function AdminContactMessages() {
               </CardContent>
             </Card>
           ) : (
-            <div className="rounded-lg border overflow-hidden">
+            <div className="overflow-x-auto rounded-lg border">
               <Table>
                 <TableHeader className="bg-muted/50">
                   <TableRow>
-                    <TableHead className="font-semibold">{t('admin.contact.table.name')}</TableHead>
-                    <TableHead className="font-semibold">{t('admin.contact.table.email')}</TableHead>
-                    <TableHead className="font-semibold">{t('admin.contact.table.subject')}</TableHead>
-                    <TableHead className="font-semibold">{t('admin.contact.table.date')}</TableHead>
-                    <TableHead className="font-semibold">{t('admin.contact.table.status')}</TableHead>
-                    <TableHead className="text-right font-semibold">{t('admin.contact.table.actions')}</TableHead>
+                    <TableHead className="font-semibold text-xs sm:text-sm">{t('admin.contact.table.name')}</TableHead>
+                    <TableHead className="font-semibold text-xs sm:text-sm">{t('admin.contact.table.email')}</TableHead>
+                    <TableHead className="font-semibold text-xs sm:text-sm">{t('admin.contact.table.subject')}</TableHead>
+                    <TableHead className="font-semibold text-xs sm:text-sm">{t('admin.contact.table.date')}</TableHead>
+                    <TableHead className="font-semibold text-xs sm:text-sm">{t('admin.contact.table.status')}</TableHead>
+                    <TableHead className="text-right font-semibold text-xs sm:text-sm">{t('admin.contact.table.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -227,85 +227,84 @@ export default function AdminContactMessages() {
                       key={message.id} 
                       className="hover:bg-muted/50 transition-colors"
                     >
-                      <TableCell className="font-medium">
+                      <TableCell className="font-medium max-w-[120px] sm:max-w-[150px]">
                         <div className="flex items-center gap-2">
-                          <div className="bg-primary/10 rounded-full p-2">
-                            <User className="h-4 w-4 text-primary" />
+                          <div className="bg-primary/10 rounded-full p-1.5 sm:p-2">
+                            <User className="h-3 w-3 sm:h-4 sm:w-4 text-primary" />
                           </div>
-                          <div>
-                            <div>{message.name}</div>
-                            <div className="text-xs text-muted-foreground">{message.email}</div>
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-medium truncate">{message.name}</div>
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="max-w-[150px] truncate" title={message.email}>
+                      <TableCell className="max-w-[100px] sm:max-w-[150px]">
+                        <div className="text-xs sm:text-sm truncate" title={message.email}>
                           {message.email}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{message.subject}</div>
-                        <div className="text-xs text-muted-foreground line-clamp-2 max-w-[200px]">
+                      <TableCell className="max-w-[120px] sm:max-w-[200px]">
+                        <div className="font-medium text-xs sm:text-sm truncate">{message.subject}</div>
+                        <div className="text-xs text-muted-foreground line-clamp-1 sm:line-clamp-2">
                           {message.message}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1 text-sm">
-                          <Calendar className="h-4 w-4 text-muted-foreground" />
-                          {new Date(message.createdAt).toLocaleDateString()}
+                      <TableCell className="text-xs sm:text-sm">
+                        <div className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground" />
+                          <span className="truncate">{new Date(message.createdAt).toLocaleDateString()}</span>
                         </div>
                         <div className="text-xs text-muted-foreground flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          <Clock className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                          <span className="truncate">{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1 sm:gap-2">
                           {getStatusBadge(message.status)}
                           {message.status === 'replied' && message.respondedAt && (
-                            <div className="text-xs text-muted-foreground">
+                            <div className="text-xs text-muted-foreground hidden sm:block">
                               {new Date(message.respondedAt).toLocaleDateString()}
                             </div>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
+                      <TableCell className="text-right w-[100px]">
+                        <div className="flex justify-end gap-1 sm:gap-2 flex-nowrap">
                           <Dialog>
                             <DialogTrigger asChild>
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setSelectedMessage(message)}
-                                className="hover:bg-primary hover:text-primary-foreground transition-colors"
+                                className="h-8 w-8 sm:h-9 sm:w-9 p-0 hover:bg-primary hover:text-primary-foreground transition-colors flex-shrink-0"
                               >
-                                <Eye className="h-4 w-4" />
+                                <Eye className="h-3 w-3 sm:h-4 sm:w-4" />
                               </Button>
                             </DialogTrigger>
-                            <DialogContent className="max-w-2xl">
+                            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                               <DialogHeader>
-                                <DialogTitle className="flex items-center gap-2">
+                                <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl">
                                   <MessageSquare className="h-5 w-5 text-primary" />
                                   {t('admin.contact.view_message')}
                                 </DialogTitle>
-                                <DialogDescription>
+                                <DialogDescription className="text-xs sm:text-sm">
                                   {t('admin.contact.message_details')}
                                 </DialogDescription>
                               </DialogHeader>
-                              <div className="space-y-6">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="space-y-4 sm:space-y-6">
+                                <div className="grid grid-cols-1 gap-4">
                                   <div>
                                     <h4 className="font-semibold text-sm mb-1 flex items-center gap-2">
                                       <User className="h-4 w-4" />
                                       {t('admin.contact.form.name')}
                                     </h4>
-                                    <p className="bg-muted p-2 rounded">{message.name}</p>
+                                    <p className="bg-muted p-2 rounded text-sm">{message.name}</p>
                                   </div>
                                   <div>
                                     <h4 className="font-semibold text-sm mb-1">
                                       {t('admin.contact.form.email')}
                                     </h4>
-                                    <p className="bg-muted p-2 rounded">{message.email}</p>
+                                    <p className="bg-muted p-2 rounded text-sm">{message.email}</p>
                                   </div>
                                 </div>
                                 
@@ -313,7 +312,7 @@ export default function AdminContactMessages() {
                                   <h4 className="font-semibold text-sm mb-1">
                                     {t('admin.contact.form.subject')}
                                   </h4>
-                                  <p className="bg-muted p-2 rounded">{message.subject}</p>
+                                  <p className="bg-muted p-2 rounded text-sm">{message.subject}</p>
                                 </div>
                                 
                                 <div>
@@ -321,7 +320,7 @@ export default function AdminContactMessages() {
                                     <MessageSquare className="h-4 w-4" />
                                     {t('admin.contact.form.message')}
                                   </h4>
-                                  <div className="bg-muted p-3 rounded whitespace-pre-wrap">
+                                  <div className="bg-muted p-3 rounded whitespace-pre-wrap text-sm">
                                     {message.message}
                                   </div>
                                 </div>
@@ -333,7 +332,7 @@ export default function AdminContactMessages() {
                                       {t('admin.contact.reply')}
                                     </h4>
                                     <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-lg border border-green-100">
-                                      <p className="whitespace-pre-wrap mb-2 text-gray-800 dark:text-gray-800 font-medium">{message.response}</p>
+                                      <p className="whitespace-pre-wrap mb-2 text-gray-800 dark:text-gray-800 font-medium text-sm">{message.response}</p>
                                       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                                         {message.respondedAt && (
                                           <span className="flex items-center gap-1">
@@ -359,7 +358,7 @@ export default function AdminContactMessages() {
                                       setSelectedMessage(message);
                                       setResponse('');
                                     }}
-                                    className="flex items-center gap-2"
+                                    className="flex items-center gap-2 text-sm"
                                   >
                                     <Reply className="h-4 w-4" />
                                     {t('admin.contact.reply')}
@@ -367,7 +366,7 @@ export default function AdminContactMessages() {
                                   <Button
                                     variant="outline"
                                     onClick={() => handleStatusChange(message.id, 'read')}
-                                    className="flex items-center gap-2"
+                                    className="flex items-center gap-2 text-sm"
                                   >
                                     <Eye className="h-4 w-4" />
                                     {t('admin.contact.mark_as_read')}
@@ -387,25 +386,25 @@ export default function AdminContactMessages() {
                                     setSelectedMessage(message);
                                     setResponse('');
                                   }}
-                                  className="hover:bg-green-500 hover:text-white transition-colors"
+                                  className="h-8 w-8 sm:h-9 sm:w-9 p-0 hover:bg-green-500 hover:text-white transition-colors flex-shrink-0"
                                 >
-                                  <Reply className="h-4 w-4" />
+                                  <Reply className="h-3 w-3 sm:h-4 sm:w-4" />
                                 </Button>
                               </DialogTrigger>
-                              <DialogContent className="max-w-2xl">
+                              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                                 <DialogHeader>
-                                  <DialogTitle className="flex items-center gap-2">
+                                  <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl">
                                     <Send className="h-5 w-5 text-primary" />
                                     {t('admin.contact.reply_message')}
                                   </DialogTitle>
-                                  <DialogDescription>
+                                  <DialogDescription className="text-xs sm:text-sm">
                                     {t('admin.contact.reply_to', { name: message.name })}
                                   </DialogDescription>
                                 </DialogHeader>
-                                <div className="space-y-6">
+                                <div className="space-y-4 sm:space-y-6">
                                   <Card className="bg-muted/30">
                                     <CardContent className="pt-4">
-                                      <h4 className="font-semibold mb-2 flex items-center gap-2">
+                                      <h4 className="font-semibold mb-2 flex items-center gap-2 text-sm">
                                         <MessageCircle className="h-4 w-4" />
                                         {t('admin.contact.original_message')}
                                       </h4>
@@ -416,7 +415,7 @@ export default function AdminContactMessages() {
                                   </Card>
                                   
                                   <div>
-                                    <h4 className="font-semibold mb-2 flex items-center gap-2">
+                                    <h4 className="font-semibold mb-2 flex items-center gap-2 text-sm">
                                       <Reply className="h-4 w-4" />
                                       {t('admin.contact.reply_content')}
                                     </h4>
@@ -425,7 +424,7 @@ export default function AdminContactMessages() {
                                       value={response}
                                       onChange={(e) => setResponse(e.target.value)}
                                       rows={6}
-                                      className="min-h-[120px]"
+                                      className="min-h-[120px] text-sm"
                                     />
                                   </div>
                                 </div>
@@ -433,13 +432,14 @@ export default function AdminContactMessages() {
                                   <Button
                                     variant="outline"
                                     onClick={() => setSelectedMessage(null)}
+                                    className="text-sm"
                                   >
                                     {t('admin.contact.cancel')}
                                   </Button>
                                   <Button
                                     onClick={handleReply}
                                     disabled={isReplying || !response.trim()}
-                                    className="flex items-center gap-2"
+                                    className="flex items-center gap-2 text-sm"
                                   >
                                     {isReplying ? (
                                       <span className="flex items-center">
@@ -462,9 +462,9 @@ export default function AdminContactMessages() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleDelete(message.id)}
-                            className="hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                            className="h-8 w-8 sm:h-9 sm:w-9 p-0 hover:bg-destructive hover:text-destructive-foreground transition-colors flex-shrink-0"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
                           </Button>
                         </div>
                       </TableCell>

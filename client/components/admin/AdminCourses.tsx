@@ -239,20 +239,22 @@ export default function AdminCourses() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">{t('admin.courses.title')}</h1>
-        <p className="text-muted-foreground">{t('admin.courses.subtitle')}</p>
+        <h1 className="text-2xl sm:text-3xl font-bold">{t('admin.courses.title')}</h1>
+        <p className="text-muted-foreground text-sm sm:text-base">{t('admin.courses.subtitle')}</p>
       </div>
 
       <Card>
         <CardHeader>
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <CardTitle>{t('admin.courses.title')}</CardTitle>
-              <CardDescription>{t('admin.courses.subtitle')}</CardDescription>
+              <CardTitle className="text-lg sm:text-xl">{t('admin.courses.title')}</CardTitle>
+              <CardDescription className="text-xs sm:text-sm">{t('admin.courses.subtitle')}</CardDescription>
             </div>
-            <div className="flex gap-2">
-              <Button onClick={fetchCourses}>{t('admin.courses.refresh')}</Button>
-              <Button onClick={openCreateDialog}>
+            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+              <Button onClick={fetchCourses} className="w-full sm:w-auto text-sm sm:text-base">
+                {t('admin.courses.refresh')}
+              </Button>
+              <Button onClick={openCreateDialog} className="w-full sm:w-auto text-sm sm:text-base">
                 <Plus className="h-4 w-4 mr-2" />
                 {t('admin.courses.add_new')}
               </Button>
@@ -261,8 +263,8 @@ export default function AdminCourses() {
         </CardHeader>
         <CardContent>
           {/* Filters */}
-          <div className="flex flex-col md:flex-row gap-4 mb-6">
-            <div className="relative flex-1">
+          <div className="flex flex-col gap-4 mb-6">
+            <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder={t('admin.courses.search.placeholder')}
@@ -283,29 +285,29 @@ export default function AdminCourses() {
               <p className="text-muted-foreground">{t('admin.courses.no_courses')}</p>
             </div>
           ) : (
-            <div className="rounded-md border">
+            <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t('admin.courses.table.title')}</TableHead>
-                    <TableHead>{t('admin.courses.table.instructor')}</TableHead>
-                    <TableHead>{t('admin.courses.table.level')}</TableHead>
-                    <TableHead>{t('admin.courses.table.price')}</TableHead>
-                    <TableHead>{t('admin.courses.table.students')}</TableHead>
-                    <TableHead>{t('admin.courses.table.status')}</TableHead>
-                    <TableHead className="text-right">{t('admin.courses.table.actions')}</TableHead>
+                    <TableHead className="text-xs sm:text-sm">{t('admin.courses.table.title')}</TableHead>
+                    <TableHead className="text-xs sm:text-sm">{t('admin.courses.table.instructor')}</TableHead>
+                    <TableHead className="text-xs sm:text-sm">{t('admin.courses.table.level')}</TableHead>
+                    <TableHead className="text-xs sm:text-sm">{t('admin.courses.table.price')}</TableHead>
+                    <TableHead className="text-xs sm:text-sm">{t('admin.courses.table.students')}</TableHead>
+                    <TableHead className="text-xs sm:text-sm">{t('admin.courses.table.status')}</TableHead>
+                    <TableHead className="text-right text-xs sm:text-sm">{t('admin.courses.table.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {courses.map((course) => (
                     <TableRow key={course.id}>
-                      <TableCell className="font-medium">{course.title}</TableCell>
-                      <TableCell>{course.instructor}</TableCell>
-                      <TableCell>{course.level}</TableCell>
-                      <TableCell>{course.price.toLocaleString()} VNĐ</TableCell>
-                      <TableCell>{course.students}</TableCell>
+                      <TableCell className="font-medium text-xs sm:text-sm max-w-[150px] truncate">{course.title}</TableCell>
+                      <TableCell className="text-xs sm:text-sm max-w-[100px] truncate">{course.instructor}</TableCell>
+                      <TableCell className="text-xs sm:text-sm">{course.level}</TableCell>
+                      <TableCell className="text-xs sm:text-sm">{course.price.toLocaleString()} VNĐ</TableCell>
+                      <TableCell className="text-xs sm:text-sm">{course.students}</TableCell>
                       <TableCell>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
                           course.status === 'active' 
                             ? 'bg-green-100 text-green-800' 
                             : course.status === 'draft' 
@@ -316,11 +318,12 @@ export default function AdminCourses() {
                         </span>
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex justify-end gap-1 sm:gap-2">
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => openEditDialog(course)}
+                            className="h-8 w-8 sm:h-9 sm:w-9 p-0"
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
@@ -328,6 +331,7 @@ export default function AdminCourses() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleDelete(course.id)}
+                            className="h-8 w-8 sm:h-9 sm:w-9 p-0"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -346,109 +350,116 @@ export default function AdminCourses() {
       <Dialog open={isEditing} onOpenChange={setIsEditing}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="text-lg sm:text-xl">
               {selectedCourse 
                 ? t('admin.courses.edit.title') 
                 : t('admin.courses.create.title')}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-xs sm:text-sm">
               {selectedCourse 
                 ? t('admin.courses.edit.description') 
                 : t('admin.courses.create.description')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <div>
-                <Label htmlFor="title">{t('admin.courses.form.title')}</Label>
+                <Label htmlFor="title" className="text-sm">{t('admin.courses.form.title')}</Label>
                 <Input
                   id="title"
                   value={formData.title || ''}
                   onChange={(e) => setFormData({...formData, title: e.target.value})}
+                  className="text-sm"
                 />
               </div>
               <div>
-                <Label htmlFor="slug">{t('admin.courses.form.slug')}</Label>
+                <Label htmlFor="slug" className="text-sm">{t('admin.courses.form.slug')}</Label>
                 <Input
                   id="slug"
                   value={formData.slug || ''}
                   onChange={(e) => setFormData({...formData, slug: e.target.value})}
+                  className="text-sm"
                 />
               </div>
             </div>
             
             <div>
-              <Label htmlFor="description">{t('admin.courses.form.description')}</Label>
+              <Label htmlFor="description" className="text-sm">{t('admin.courses.form.description')}</Label>
               <Textarea
                 id="description"
                 value={formData.description || ''}
                 onChange={(e) => setFormData({...formData, description: e.target.value})}
                 rows={3}
+                className="text-sm"
               />
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="level">{t('admin.courses.form.level')}</Label>
+                <Label htmlFor="level" className="text-sm">{t('admin.courses.form.level')}</Label>
                 <Select 
                   value={formData.level || ''} 
                   onValueChange={(value) => setFormData({...formData, level: value})}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="text-sm">
                     <SelectValue placeholder={t('admin.courses.form.level_placeholder')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="beginner">{t('admin.courses.levels.beginner')}</SelectItem>
-                    <SelectItem value="intermediate">{t('admin.courses.levels.intermediate')}</SelectItem>
-                    <SelectItem value="advanced">{t('admin.courses.levels.advanced')}</SelectItem>
+                    <SelectItem value="beginner" className="text-sm">{t('admin.courses.levels.beginner')}</SelectItem>
+                    <SelectItem value="intermediate" className="text-sm">{t('admin.courses.levels.intermediate')}</SelectItem>
+                    <SelectItem value="advanced" className="text-sm">{t('admin.courses.levels.advanced')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               
               <div>
-                <Label htmlFor="price">{t('admin.courses.form.price')}</Label>
+                <Label htmlFor="price" className="text-sm">{t('admin.courses.form.price')}</Label>
                 <Input
                   id="price"
                   type="number"
                   value={formData.price || 0}
                   onChange={(e) => setFormData({...formData, price: parseInt(e.target.value) || 0})}
+                  className="text-sm"
                 />
               </div>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="duration">{t('admin.courses.form.duration')}</Label>
+                <Label htmlFor="duration" className="text-sm">{t('admin.courses.form.duration')}</Label>
                 <Input
                   id="duration"
                   value={formData.duration || ''}
                   onChange={(e) => setFormData({...formData, duration: e.target.value})}
+                  className="text-sm"
                 />
               </div>
               
               <div>
-                <Label htmlFor="instructor">{t('admin.courses.form.instructor')}</Label>
+                <Label htmlFor="instructor" className="text-sm">{t('admin.courses.form.instructor')}</Label>
                 <Input
                   id="instructor"
                   value={formData.instructor || ''}
                   onChange={(e) => setFormData({...formData, instructor: e.target.value})}
+                  className="text-sm"
                 />
               </div>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="students">{t('admin.courses.form.students')}</Label>
+                <Label htmlFor="students" className="text-sm">{t('admin.courses.form.students')}</Label>
                 <Input
                   id="students"
                   type="number"
                   value={formData.students || 0}
                   onChange={(e) => setFormData({...formData, students: parseInt(e.target.value) || 0})}
+                  className="text-sm"
                 />
               </div>
               
               <div>
-                <Label htmlFor="rating">{t('admin.courses.form.rating')}</Label>
+                <Label htmlFor="rating" className="text-sm">{t('admin.courses.form.rating')}</Label>
                 <Input
                   id="rating"
                   type="number"
@@ -457,14 +468,15 @@ export default function AdminCourses() {
                   max="5"
                   value={formData.rating || 0}
                   onChange={(e) => setFormData({...formData, rating: parseFloat(e.target.value) || 0})}
+                  className="text-sm"
                 />
               </div>
             </div>
             
             <div>
-              <Label htmlFor="image">{t('admin.courses.form.image')}</Label>
-              <div className="flex gap-4 items-start">
-                <div className="flex-1">
+              <Label htmlFor="image" className="text-sm">{t('admin.courses.form.image')}</Label>
+              <div className="flex flex-col sm:flex-row gap-4 items-start">
+                <div className="flex-1 w-full">
                   <Input
                     id="image"
                     value={formData.image || ''}
@@ -473,14 +485,15 @@ export default function AdminCourses() {
                       setImagePreview(e.target.value);
                     }}
                     placeholder="Enter image URL or upload a file"
+                    className="text-sm mb-2"
                   />
                   <div className="mt-2">
-                    <Label className="text-sm text-muted-foreground">
+                    <Label className="text-xs text-muted-foreground">
                       {t('admin.courses.form.image_upload')}
                     </Label>
-                    <div className="mt-1 flex items-center gap-2">
-                      <label className="cursor-pointer">
-                        <div className="flex items-center gap-2 px-3 py-2 bg-secondary rounded-md hover:bg-secondary/80 transition-colors">
+                    <div className="mt-1 flex flex-col sm:flex-row items-start sm:items-center gap-2">
+                      <label className="cursor-pointer w-full sm:w-auto">
+                        <div className="flex items-center justify-center gap-2 px-3 py-2 bg-secondary rounded-md hover:bg-secondary/80 transition-colors text-sm">
                           <Upload className="h-4 w-4" />
                           {t('admin.courses.form.upload_image')}
                           <input
@@ -493,7 +506,7 @@ export default function AdminCourses() {
                         </div>
                       </label>
                       {isUploading && (
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full"></div>
                           {t('admin.courses.form.uploading')}
                         </div>
@@ -531,44 +544,43 @@ export default function AdminCourses() {
               </div>
             </div>
             
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center space-x-2">
                 <Switch
                   id="featured"
                   checked={formData.featured || false}
                   onCheckedChange={(checked) => setFormData({...formData, featured: checked})}
                 />
-                <Label htmlFor="featured">{t('admin.courses.form.featured')}</Label>
+                <Label htmlFor="featured" className="text-sm">{t('admin.courses.form.featured')}</Label>
               </div>
               
-              <div className="flex items-center space-x-2">
-                <Label htmlFor="status">{t('admin.courses.form.status')}</Label>
+              <div className="flex items-center space-x-2 w-full sm:w-auto">
+                <Label htmlFor="status" className="text-sm whitespace-nowrap">{t('admin.courses.form.status')}</Label>
                 <Select 
                   value={formData.status || 'active'} 
                   onValueChange={(value) => setFormData({...formData, status: value})}
                 >
-                  <SelectTrigger className="w-32">
+                  <SelectTrigger className="w-full sm:w-32 text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="active">{t('admin.courses.status.active')}</SelectItem>
-                    <SelectItem value="draft">{t('admin.courses.status.draft')}</SelectItem>
-                    <SelectItem value="archived">{t('admin.courses.status.archived')}</SelectItem>
+                    <SelectItem value="active" className="text-sm">{t('admin.courses.status.active')}</SelectItem>
+                    <SelectItem value="draft" className="text-sm">{t('admin.courses.status.draft')}</SelectItem>
+                    <SelectItem value="archived" className="text-sm">{t('admin.courses.status.archived')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
           </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setIsEditing(false)}>
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-4">
+            <Button variant="outline" onClick={() => setIsEditing(false)} className="w-full sm:w-auto text-sm">
               {t('admin.courses.cancel')}
             </Button>
-            <Button onClick={handleSubmit}>
+            <Button onClick={handleSubmit} className="w-full sm:w-auto text-sm">
               {selectedCourse 
                 ? t('admin.courses.update_button') 
                 : t('admin.courses.create_button')}
             </Button>
-
           </div>
         </DialogContent>
       </Dialog>

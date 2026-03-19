@@ -59,6 +59,25 @@ export default function AdminCompanies() {
     fetchCompanies();
   }, [currentPage]);
 
+  // Add effect to refresh companies when navigating back from create page
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      // This will trigger when component mounts/unmounts
+      fetchCompanies();
+    };
+    
+    // Call it immediately when component mounts
+    handleBeforeUnload();
+    
+    // Listen for beforeunload event
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    
+    // Cleanup
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
+
   const fetchCompanies = async () => {
     try {
       setLoading(true);
@@ -132,7 +151,7 @@ export default function AdminCompanies() {
           
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className={cn(touch.button, "h-9 w-9 flex-shrink-0")}>
+              <Button variant="ghost" size="icon" className={cn(touch.button, "h-8 w-8 flex-shrink-0")}>
                 <Edit className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -163,13 +182,13 @@ export default function AdminCompanies() {
           {company.size && (
             <div className="flex items-center gap-2 text-muted-foreground">
               <Users className="h-3.5 w-3.5 flex-shrink-0" />
-              <span>{company.size}</span>
+              <span className="truncate">{company.size}</span>
             </div>
           )}
           {company.website && (
             <div className="flex items-center gap-2 text-muted-foreground">
               <Globe className="h-3.5 w-3.5 flex-shrink-0" />
-              <a href={company.website} target="_blank" rel="noopener noreferrer" className="truncate hover:underline">
+              <a href={company.website} target="_blank" rel="noopener noreferrer" className="truncate hover:underline text-xs">
                 {company.website}
               </a>
             </div>
@@ -178,14 +197,17 @@ export default function AdminCompanies() {
 
         {/* Stats */}
         <div className="pt-2 border-t flex items-center justify-between text-xs">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
             {company.founded && (
-              <Badge variant="outline">Founded {company.founded}</Badge>
+              <Badge variant="outline" className="text-xs px-1.5 py-0.5">Founded {company.founded}</Badge>
             )}
             <span className="text-muted-foreground">
               {company._count?.jobs || 0} jobs
             </span>
           </div>
+          <span className="text-muted-foreground text-xs">
+            {adminUtils.formatDate(company.createdAt)}
+          </span>
         </div>
       </div>
     </MobileCardWrapper>
@@ -310,14 +332,17 @@ export default function AdminCompanies() {
             {t('admin.companies.subtitle')}
           </p>
         </div>
-        <Button className={cn(touch.button, "w-full sm:w-auto")}>
+        <Button 
+          className={cn(touch.button, "w-full sm:w-auto")}
+          onClick={() => navigate('/admin/companies/new')}
+        >
           <Plus className="h-4 w-4 mr-2" />
           {t('admin.companies.add_new')}
         </Button>
       </div>
 
       {/* Stats Overview */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <Card className={touch.card}>
           <CardContent className="pt-4 sm:pt-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">

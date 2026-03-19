@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { PrismaClient, ApplicationStatus } from '@prisma/client';
 import { z } from 'zod';
+import { sendApplicationStatusUpdateEmail } from '../lib/emailService';
 
 const prisma = new PrismaClient();
 
@@ -74,6 +75,21 @@ export async function getApplications(req: any, res: Response) {
             email: true,
             phone: true,
             avatarUrl: true,
+            bio: true,
+            title: true,
+            address: true,
+            website: true,
+            linkedin: true,
+            github: true,
+            education: true,
+            experience: true,
+            expectedSalary: true,
+            availableDate: true,
+            userSkills: {
+              include: {
+                skill: true,
+              },
+            },
           },
         },
         cv: true,
@@ -275,6 +291,58 @@ export async function updateApplication(req: any, res: Response) {
       },
     });
 
+    // Send notification if status changed OR if feedback was added/updated
+    const statusChanged = body.status && body.status !== application.status;
+    const feedbackUpdated = body.feedback !== undefined && body.feedback !== null;
+    
+    if (statusChanged || feedbackUpdated) {
+      try {
+        console.log('[NOTIFICATION] Sending status update notification to candidate:', updated.user.email);
+        console.log('[NOTIFICATION] Status changed:', statusChanged, 'Feedback updated:', feedbackUpdated);
+        
+        // Send email notification
+        const emailResult = await sendApplicationStatusUpdateEmail(
+          updated.user.email,
+          updated.user.name,
+          updated.job.title,
+          updated.job.company.name,
+          body.status || application.status,
+          body.feedback
+        );
+
+        // Create a message in the system for tracking
+        let messageContent = '';
+        
+        if (statusChanged && feedbackUpdated) {
+          // Both status and feedback updated
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updated.job.title} tại ${updated.job.company.name} thành: ${body.status}. Phản hồi: ${body.feedback}`;
+        } else if (statusChanged) {
+          // Only status updated
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updated.job.title} tại ${updated.job.company.name} thành: ${body.status}`;
+        } else if (feedbackUpdated) {
+          // Only feedback updated
+          messageContent = `Nhà tuyển dụng đã gửi phản hồi cho hồ sơ ứng tuyển vị trí ${updated.job.title} tại ${updated.job.company.name}: ${body.feedback}`;
+        }
+        
+        console.log('[NOTIFICATION] Creating system message with content:', messageContent);
+        
+        const message = await prisma.message.create({
+          data: {
+            content: messageContent,
+            userId: updated.userId,
+          },
+        });
+
+        console.log('[NOTIFICATION] Message created successfully:', message.id);
+        console.log('[NOTIFICATION] Email and message sent successfully');
+      } catch (emailError) {
+        console.error('[ERROR] Failed to send notification email:', emailError);
+        // Don't fail the request if email fails - just log it
+      }
+    } else {
+      console.log('[NOTIFICATION] No notification sent - no changes to status or feedback');
+    }
+
     res.json({
       message: 'Application updated successfully',
       application: updated,
@@ -453,5 +521,121 @@ export async function sendDirectMessage(req: any, res: Response) {
   } catch (error) {
     console.error('Send direct message error:', error);
     res.status(500).json({ error: 'Failed to send message' });
+  }
+}
+
+// Respond to application (new function for employer response)
+export async function respondToApplication(req: any, res: Response) {
+  try {
+    const user = (req as any).user;
+    
+    // Check if user is employer
+    if (user?.role !== 'EMPLOYER' && user?.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Only employers can respond to applications' });
+    }
+    
+    const { id } = req.params;
+    const { message, status } = req.body;
+    
+    // Validate input
+    if (!id) {
+      return res.status(400).json({ error: 'Application ID is required' });
+    }
+    
+    // Log for debugging
+    console.log('Responding to application:', { id, message, status, userId: user?.userId });
+    
+    // Find the application
+    const application = await prisma.application.findUnique({
+      where: { id },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        job: {
+          include: {
+            company: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    
+    if (!application) {
+      return res.status(404).json({ error: 'Application not found' });
+    }
+    
+    // Check if employer owns the job for this application
+    const userRecord = await prisma.user.findUnique({
+      where: { id: user.userId },
+      include: { userCompanies: true },
+    });
+    
+    // Get all company IDs the user has access to
+    const companyIds = userRecord?.userCompanies?.map(uc => uc.companyId) || [];
+    if (!companyIds.includes(application.job.companyId)) {
+      return res.status(403).json({ error: 'Not authorized to respond to this application' });
+    }
+    
+    // Update application with response message and optionally status
+    const updateData: any = {
+      feedback: message,
+    };
+    
+    // Only allow status update if provided and valid
+    if (status) {
+      const validStatuses = ['PENDING', 'REVIEWING', 'INTERVIEW', 'OFFER', 'REJECTED'];
+      if (validStatuses.includes(status)) {
+        updateData.status = status;
+      }
+    } else if (message && application.status === 'PENDING') {
+      // Nếu có phản hồi và trạng thái hiện tại là PENDING, tự động cập nhật thành REVIEWING
+      updateData.status = 'REVIEWING';
+    }
+    
+    const updatedApplication = await prisma.application.update({
+      where: { id },
+      data: updateData,
+      include: {
+        job: {
+          include: {
+            company: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+    
+    // In a real implementation, you would:
+    // 1. Send email notification to candidate with the response
+    // 2. Create notification in system
+    
+    res.json({
+      success: true,
+      message: 'Response sent successfully',
+      application: updatedApplication,
+    });
+  } catch (error) {
+    console.error('Respond to application error:', error);
+    res.status(500).json({ error: 'Failed to send response' });
   }
 }

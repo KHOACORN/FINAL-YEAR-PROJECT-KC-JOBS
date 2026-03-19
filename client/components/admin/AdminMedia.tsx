@@ -128,6 +128,7 @@ export default function AdminMedia() {
           accept="image/*,.pdf,.doc,.docx"
           onChange={handleFileSelect}
           className="hidden"
+          aria-label="File upload input"
         />
       </div>
 

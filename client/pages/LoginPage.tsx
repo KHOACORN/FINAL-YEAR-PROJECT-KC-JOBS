@@ -120,12 +120,12 @@ export default function LoginPage() {
         {/* Login Form */}
         <div className="rounded-xl border border-slate-700 bg-slate-800 p-8 shadow-xl">
           <div className="flex gap-4 mb-6">
-            <button className="flex-1 py-2 px-4 bg-primary text-white rounded-lg font-medium">
+            <button className="flex-1 py-3 px-4 bg-primary text-white rounded-lg font-bold text-lg shadow-lg hover:bg-primary/90 transition-all duration-200 transform hover:scale-105">
               Đăng nhập
             </button>
             <Link 
               to="/auth/register"
-              className="flex-1 py-2 px-4 bg-slate-700 text-slate-300 rounded-lg font-medium text-center hover:bg-slate-600 transition-colors"
+              className="flex-1 py-3 px-4 bg-gradient-to-r from-accent to-secondary text-white rounded-lg font-bold text-lg text-center hover:from-accent/90 hover:to-secondary/90 transition-all duration-200 shadow-lg transform hover:scale-105"
             >
               Tạo tài khoản
             </Link>

@@ -12,15 +12,16 @@ export const Layout: React.FC<React.PropsWithChildren> = ({ children }) => {
       <footer className="border-t">
         <div className="container py-10 grid gap-6 md:grid-cols-3">
           <div>
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-md bg-gradient-to-br from-primary to-accent" />
-              <span className="text-lg font-extrabold tracking-tight">
-                KC JOBS
+            <div className="flex items-center gap-3 group">
+              <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-red-500 flex items-center justify-center text-white font-black text-sm shadow-lg group-hover:shadow-xl group-hover:scale-105 transition-all cursor-pointer">
+                KC
+              </div>
+              <span className="text-lg font-black tracking-tight bg-gradient-to-r from-amber-400 to-orange-500 bg-clip-text text-transparent">
+                JOBS
               </span>
             </div>
             <p className="mt-3 text-sm text-muted-foreground max-w-sm">
-              Elevating recruiting with premium design, intelligent matching,
-              and a seamless bilingual experience.
+              Nâng cao hiệu quả tuyển dụng với thiết kế cao cấp, tính năng kết hợp thông minh và trải nghiệm song ngữ liền mạch.
             </p>
           </div>
           <div>
@@ -41,13 +42,18 @@ export const Layout: React.FC<React.PropsWithChildren> = ({ children }) => {
                   {t("footer.courses")}
                 </Link>
               </li>
+              <li>
+                <Link to="/blog" className="hover:text-foreground hover:underline transition-colors">
+                  {t("footer.blog")}
+                </Link>
+              </li>
             </ul>
           </div>
           <div>
             <h4 className="text-sm font-semibold mb-3">{t("footer.company")}</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li>
-                <Link to="/home" className="hover:text-foreground hover:underline transition-colors">
+                <Link to="/about" className="hover:text-foreground hover:underline transition-colors">
                   {t("footer.about")}
                 </Link>
               </li>

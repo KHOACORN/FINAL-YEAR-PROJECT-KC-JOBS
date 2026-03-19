@@ -100,6 +100,31 @@ export async function addSkill(skillData: {
   return response.json();
 }
 
+// Hàm mới để thêm nhiều kỹ năng cùng lúc
+export async function addSkills(skillsData: {
+  skillId: string;
+  proficiency?: number;
+  yearsOfExperience?: number;
+}[]) {
+  const promises = skillsData.map(skillData => 
+    fetch(`${API_BASE_URL}/user/skills`, {
+      method: 'POST',
+      headers: getAuthHeader(),
+      body: JSON.stringify(skillData),
+    })
+  );
+
+  const responses = await Promise.all(promises);
+  
+  for (const response of responses) {
+    if (!response.ok) {
+      throw new Error('Failed to add skills');
+    }
+  }
+
+  return Promise.all(responses.map(res => res.json()));
+}
+
 export async function deleteSkill(skillId: string) {
   const response = await fetch(`${API_BASE_URL}/user/skills/${skillId}`, {
     method: 'DELETE',

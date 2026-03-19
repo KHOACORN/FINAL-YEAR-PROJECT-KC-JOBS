@@ -27,7 +27,7 @@ interface Company {
   founded?: number;
   logoUrl?: string;
   description?: string;
-  jobs?: Array<{ id: string }>;
+  jobCount?: number; // Changed from jobs array to jobCount
 }
 
 export default function Companies() {
@@ -48,8 +48,8 @@ export default function Companies() {
         setFilteredCompanies(response.companies || []);
       } catch (err) {
         console.error('Error fetching companies:', err);
-        setError('Không thể tải danh sách công ty');
-        toast.error('Không thể tải danh sách công ty');
+        setError(t('companies.loading_error'));
+        toast.error(t('companies.loading_error'));
       } finally {
         setLoading(false);
       }
@@ -89,7 +89,7 @@ export default function Companies() {
         <div className="text-center text-red-500">
           <p>{error}</p>
           <Button onClick={() => window.location.reload()} className="mt-4">
-            Thử lại
+            {t('companies.retry')}
           </Button>
         </div>
       </div>
@@ -109,8 +109,8 @@ export default function Companies() {
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="flex-1"
-          aria-label="Tìm kiếm công ty"
-          title="Tìm kiếm công ty"
+          aria-label={t('companies.search_label')}
+          title={t('companies.search_label')}
         />
         <Button type="button" className="hidden md:flex">
           <Search className="h-4 w-4 mr-2" />
@@ -139,28 +139,28 @@ export default function Companies() {
                 </div>
                 <div>
                   <CardTitle className="text-xl">{company.name}</CardTitle>
-                  <CardDescription>{company.industry?.name || 'Chưa cập nhật'}</CardDescription>
+                  <CardDescription>{company.industry?.name || t('companies.not_updated')}</CardDescription>
                 </div>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">
-                  {company.description || 'Chưa có mô tả'}
+                  {company.description || t('companies.no_description')}
                 </p>
                 <div className="grid grid-cols-2 gap-y-2 text-sm">
                   <div className="flex items-center">
                     <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
-                    {company.location || 'Chưa cập nhật'}
+                    {company.location || t('companies.not_updated')}
                   </div>
                   <div className="flex items-center">
                     <Users className="h-4 w-4 mr-2 text-muted-foreground" />
-                    {company.size || 'Chưa cập nhật'}
+                    {company.size || t('companies.not_updated')}
                   </div>
                   <div className="flex items-center">
                     <Briefcase className="h-4 w-4 mr-2 text-muted-foreground" />
-                    <span>{company.jobs?.length || 0} vị trí đang tuyển</span>
+                    <span>{t('companies.jobs_count', { count: company.jobCount || 0 })}</span>
                   </div>
                   <div>
-                    Thành lập: {company.founded || 'Chưa cập nhật'}
+                    {t('companies.founded')}: {company.founded || t('companies.not_updated')}
                   </div>
                 </div>
               </CardContent>
@@ -168,7 +168,7 @@ export default function Companies() {
                 {company.id && (
                   <Button asChild>
                     <Link to={`/companies/${company.id}`}>
-                      Xem chi tiết
+                      {t('companies.view_details')}
                     </Link>
                   </Button>
                 )}

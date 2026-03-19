@@ -67,9 +67,9 @@ export default function AdminLogin() {
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-              className="mx-auto flex h-16 w-16 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent shadow-lg"
+              className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-red-500 shadow-lg"
             >
-              <Shield className="h-8 w-8 text-white" />
+              <span className="text-2xl font-black text-white">KC</span>
             </motion.div>
 
             <div>
@@ -132,7 +132,7 @@ export default function AdminLogin() {
               {/* Login Button */}
               <Button
                 type="submit"
-                className="w-full bg-gradient-to-r from-primary to-accent hover:opacity-90 transition-opacity"
+                className="w-full bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 hover:opacity-90 transition-opacity"
                 disabled={loading}
               >
                 {loading ? (

@@ -167,7 +167,7 @@ export default function Candidates() {
                 {t("candidates.title", "Ứng viên tài năng")}
               </h1>
               <p className="text-muted-foreground mt-2">
-                Tìm kiếm và kết nối với những tài năng xuất sắc
+                {t("candidates.subtitle", "Find and connect with talented candidates")}
               </p>
             </motion.div>
             <div className="flex items-center gap-2 mt-4 md:mt-0">
@@ -176,14 +176,14 @@ export default function Candidates() {
                 className="cursor-pointer bg-primary/10 border-primary/20 hover:bg-primary/20 transition-all"
                 onClick={() => {}}
               >
-                Mới nhất
+                {t("candidates.sort_latest", "Latest")}
               </Badge>
               <Badge
                 variant="outline"
                 className="cursor-pointer bg-background hover:bg-primary/10 transition-all"
                 onClick={() => {}}
               >
-                Đánh giá cao
+                {t("candidates.sort_rating", "High Rating")}
               </Badge>
             </div>
           </div>
@@ -220,7 +220,7 @@ export default function Candidates() {
                     </SheetDescription>
                   </SheetHeader>
                   <div className="space-y-4 py-4">
-                    {/* Chức năng lọc nâng cao có thể được phát triển ở đây */}
+                    {/* {t("candidates.advanced_filter_placeholder", "Advanced filtering features can be developed here")} */}
                   </div>
                   <div className="flex justify-end gap-2 mt-4">
                     <Button variant="outline" onClick={() => {
@@ -300,11 +300,11 @@ export default function Candidates() {
                         <TooltipTrigger asChild>
                           <Button variant="outline" size="sm">
                             <MessageSquare className="h-4 w-4 mr-2" />
-                            Liên hệ
+                            {t("candidates.contact", "Contact")}
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent>
-                          <p>Gửi tin nhắn cho ứng viên</p>
+                          <p>{t("candidates.contact_tooltip", "Send message to candidate")}</p>
                         </TooltipContent>
                       </Tooltip>
                       <div className="flex gap-2">
@@ -315,12 +315,12 @@ export default function Candidates() {
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent>
-                            <p>Lưu hồ sơ</p>
+                            <p>{t("candidates.save_tooltip", "Save profile")}</p>
                           </TooltipContent>
                         </Tooltip>
                         <Button size="sm" asChild>
                           <Link to={`/candidates/${candidate.id}`}>
-                            Xem hồ sơ
+                            {t("candidates.view_profile", "View profile")}
                           </Link>
                         </Button>
                       </div>

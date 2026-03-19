@@ -69,6 +69,8 @@ router.get('/dashboard/stats', requireAuth, userController.getDashboardStats);
 
 // ============ SAVED JOBS ROUTES ============
 router.get('/saved-jobs', requireAuth, userController.getSavedJobs);
+router.post('/saved-jobs', requireAuth, userController.saveJob);
+router.delete('/saved-jobs/:jobId', requireAuth, userController.unsaveJob);
 
 // ============ APPLICATION ROUTES ============
 router.get('/applications', requireAuth, applicationController.getApplications);

@@ -59,7 +59,7 @@ export async function getCurrentUserProfile(req: Request, res: Response) {
       where: { id: userId },
       select: {
         id: true,
-        name: true,
+       name: true,
         email: true,
         phone: true,
         address: true,
@@ -73,6 +73,7 @@ export async function getCurrentUserProfile(req: Request, res: Response) {
         expectedSalary: true,
         availableDate: true,
         avatarUrl: true,
+        role: true,
         userSkills: {
           select: {
             skill: {
@@ -725,6 +726,121 @@ export async function getSavedJobs(req: Request, res: Response) {
   } catch (error) {
     console.error('Get saved jobs error:', error);
     res.status(500).json({ error: 'Failed to fetch saved jobs' });
+  }
+}
+
+// Save job
+export async function saveJob(req: Request, res: Response) {
+  try {
+    const user = (req as any).user;
+    const userId = user?.userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    
+    const { jobId } = req.body;
+    
+    if (!jobId) {
+      return res.status(400).json({ error: 'Job ID is required' });
+    }
+    
+    // Check if job exists
+    const job = await prisma.job.findUnique({
+      where: { id: jobId },
+    });
+    
+    if (!job) {
+      return res.status(404).json({ error: 'Job not found' });
+    }
+    
+    // Check if already saved
+    const existingSavedJob = await prisma.savedJob.findUnique({
+      where: {
+        userId_jobId: {
+          userId,
+          jobId,
+        },
+      },
+    });
+    
+    if (existingSavedJob) {
+      return res.status(400).json({ error: 'Job already saved' });
+    }
+    
+    // Save the job
+    const savedJob = await prisma.savedJob.create({
+      data: {
+        userId,
+        jobId,
+      },
+      include: {
+        job: {
+          include: {
+            company: {
+              select: {
+                id: true,
+                name: true,
+                logoUrl: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    
+    res.status(201).json({
+      message: 'Job saved successfully',
+      data: savedJob.job,
+    });
+  } catch (error) {
+    console.error('Save job error:', error);
+    res.status(500).json({ error: 'Failed to save job' });
+  }
+}
+
+// Unsave job
+export async function unsaveJob(req: Request, res: Response) {
+  try {
+    const user = (req as any).user;
+    const userId = user?.userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    
+    const { jobId } = req.params;
+    
+    if (!jobId) {
+      return res.status(400).json({ error: 'Job ID is required' });
+    }
+    
+    // Check if saved job exists
+    const savedJob = await prisma.savedJob.findUnique({
+      where: {
+        userId_jobId: {
+          userId,
+          jobId,
+        },
+      },
+    });
+    
+    if (!savedJob) {
+      return res.status(404).json({ error: 'Saved job not found' });
+    }
+    
+    // Delete the saved job
+    await prisma.savedJob.delete({
+      where: {
+        userId_jobId: {
+          userId,
+          jobId,
+        },
+      },
+    });
+    
+    res.json({ message: 'Job unsaved successfully' });
+  } catch (error) {
+    console.error('Unsave job error:', error);
+    res.status(500).json({ error: 'Failed to unsave job' });
   }
 }
 

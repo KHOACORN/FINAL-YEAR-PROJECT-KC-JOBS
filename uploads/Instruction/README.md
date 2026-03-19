@@ -1,337 +1,80 @@
-# Connect Jobs - Job Board & Talent Platform
+# Connect Jobs - Nền tảng tuyển dụng IT
 
-A modern full-stack job board application with Google OAuth integration, built with React, Express, Prisma, and TypeScript.
+Một nền tảng tuyển dụng chuyên nghiệp dành cho ngành công nghệ thông tin, hỗ trợ kết nối nhà tuyển dụng và ứng viên một cách hiệu quả.
 
-## 🚀 Features
+## Tính năng chính
 
-### Core Features
-- ✅ **User Authentication**: Local (email/password) + Google OAuth 2.0
-- ✅ **Role-Based Access Control**: Candidate, Employer, Admin
-- ✅ **Job Management**: Create, browse, search, and apply for jobs
-- ✅ **Company Profiles**: Company pages with job listings
-- ✅ **User Profiles**: Profile management, CV upload, skills tracking
-- ✅ **Course Recommendations**: Personalized course suggestions based on skill gaps
-- ✅ **Admin Dashboard**: Full admin panel for managing users, jobs, companies
-- ✅ **Internationalization (i18n)**: Multi-language support with i18next
+- Tìm kiếm việc làm IT theo kỹ năng, vị trí, địa điểm
+- Quản lý hồ sơ cá nhân và kỹ năng
+- Đăng tin tuyển dụng (dành cho nhà tuyển dụng)
+- Hệ thống gợi ý công việc phù hợp
+- Quản lý CV và hồ sơ ứng viên
+- Khóa học phát triển kỹ năng
 
-### Technical Features
-- ✅ **Type-Safe API**: Shared TypeScript types between client and server
-- ✅ **Database ORM**: Prisma with SQLite (easily switchable to PostgreSQL/MySQL)
-- ✅ **Real-time Validation**: Zod schema validation with i18n error messages
-- ✅ **Modern UI**: Radix UI components + TailwindCSS + Framer Motion
-- ✅ **File Uploads**: CV and avatar uploads with proper validation
-- ✅ **JWT Authentication**: Secure token-based auth with 7-day expiration
+## Yêu cầu hệ thống
 
-## 📦 Tech Stack
-
-### Frontend
-- **Framework**: React 18 with TypeScript
-- **Routing**: React Router 6 (SPA mode)
-- **Styling**: TailwindCSS 3 + Radix UI
-- **State Management**: React Query (TanStack Query)
-- **Forms**: React Hook Form + Zod validation
-- **Animations**: Framer Motion
-- **Icons**: Lucide React
-
-### Backend
-- **Runtime**: Node.js with Express 5
-- **Database**: Prisma ORM with SQLite
-- **Authentication**: Passport.js (Local + Google OAuth)
-- **Validation**: Zod
-- **File Uploads**: Multer
-- **Password Hashing**: bcrypt
-
-### Development
-- **Build Tool**: Vite 7
-- **Package Manager**: pnpm
-- **Testing**: Vitest
-- **TypeScript**: Strict mode enabled
-- **Code Quality**: Prettier
-
-## 🛠️ Installation
-
-### Prerequisites
 - Node.js 18+ 
-- pnpm (recommended) or npm
+- pnpm 8+
+- SQLite (cho development)
 
-### Setup
+## Cài đặt
 
-1. **Clone the repository**
-```bash
-git clone <repository-url>
-cd khoango-main
-```
-
-2. **Install dependencies**
+1. Cài đặt dependencies:
 ```bash
 pnpm install
 ```
 
-3. **Set up environment variables**
-Create a `.env` file in the root directory:
-```env
-# Database
-DATABASE_URL="file:./dev.db"
-
-# JWT Secret (change in production!)
-JWT_SECRET="your-secret-key-change-in-production"
-
-# Google OAuth (get from Google Cloud Console)
-GOOGLE_CLIENT_ID="your-google-client-id"
-GOOGLE_CLIENT_SECRET="your-google-client-secret"
-GOOGLE_CALLBACK_URL="http://localhost:8080/api/auth/google/callback"
-
-# Optional
-CLIENT_URL="http://localhost:8080"
-PING_MESSAGE="pong"
-```
-
-4. **Set up the database**
+2. Thiết lập cơ sở dữ liệu:
 ```bash
-# Generate Prisma Client
-pnpm prisma:generate
-
-# Push schema to database
-pnpm prisma:push
-
-# (Optional) Seed database with sample data
-pnpm prisma:seed
+pnpm db:setup
 ```
 
-5. **Start development server**
+3. Chạy ứng dụng development:
 ```bash
 pnpm dev
 ```
 
-The application will be available at `http://localhost:8080`
+## Truy cập ứng dụng
 
-## 📚 Google OAuth Setup
+Sau khi chạy, truy cập ứng dụng tại:
+- Desktop: http://localhost:8080
+- Mobile: http://YOUR_IP_ADDRESS:8080 (thay YOUR_IP_ADDRESS bằng địa chỉ IP của máy tính)
 
-See [GOOGLE_OAUTH_SETUP.md](./GOOGLE_OAUTH_SETUP.md) for detailed instructions on setting up Google OAuth credentials.
+## Cấu hình
 
-**Quick Steps:**
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project
-3. Enable Google+ API
-4. Create OAuth 2.0 credentials
-5. Add authorized redirect URI: `http://localhost:8080/api/auth/google/callback`
-6. Copy Client ID and Secret to `.env`
+Ứng dụng sử dụng các biến môi trường sau (có thể cấu hình trong file .env):
+- `VITE_API_URL`: URL của API server (mặc định: http://localhost:8080/api)
 
-## 📖 Project Structure
+## Xử lý lỗi thường gặp
 
-```
-khoango-main/
-├── client/                    # React frontend
-│   ├── pages/                # Page components
-│   │   ├── Landing.tsx       # Landing page
-│   │   ├── Auth.tsx          # Login/Register page
-│   │   ├── Home.tsx          # User home page
-│   │   ├── Jobs.tsx          # Job listings
-│   │   ├── JobDetail.tsx     # Job details
-│   │   ├── Companies.tsx     # Company listings
-│   │   ├── Courses.tsx       # Course recommendations
-│   │   ├── UserProfile.tsx   # User profile page
-│   │   ├── UserDashboard.tsx # User dashboard
-│   │   └── AdminPage.tsx     # Admin dashboard
-│   ├── components/           # Reusable components
-│   │   ├── ui/               # UI component library
-│   │   ├── Layout.tsx        # Main layout
-│   │   ├── AuthProvider.tsx  # Auth context
-│   │   └── ProtectedRoute.tsx# Route guard
-│   ├── App.tsx               # Main app with routing
-│   └── global.css            # Global styles
-│
-├── server/                    # Express backend
-│   ├── config/               # Configuration
-│   │   └── passport.ts       # Passport strategies
-│   ├── controllers/          # Business logic
-│   │   ├── adminController.ts
-│   │   ├── jobsController.ts
-│   │   ├── skillsController.ts
-│   │   ├── coursesController.ts
-│   │   └── userController.ts
-│   ├── middleware/           # Express middleware
-│   │   ├── auth.ts           # JWT authentication
-│   │   └── adminAuth.ts      # Admin authentication
-│   ├── routes/               # API routes
-│   │   ├── auth.ts           # Local auth routes
-│   │   ├── googleAuth.ts     # Google OAuth routes
-│   │   ├── user.ts           # User routes
-│   │   ├── admin.ts          # Admin routes
-│   │   └── companies.ts      # Company routes
-│   └── index.ts              # Express app setup
-│
-├── prisma/                    # Database
-│   ├── schema.prisma         # Prisma schema
-│   ├── seed.ts               # Database seeding
-│   └── migrations/           # Migration history
-│
-├── shared/                    # Shared types
-│   └── api.ts                # API interfaces
-│
-└── uploads/                   # User uploads
-    ├── avatars/              # User avatars
-    └── cvs/                  # User CVs
-```
+### Lỗi CORS khi chạy trên mobile
+Nếu gặp lỗi CORS khi truy cập từ thiết bị mobile, hãy đảm bảo:
+1. Đã chạy lệnh `pnpm dev` để khởi động server
+2. Địa chỉ IP trong URL đúng với IP của máy tính đang chạy server
+3. Tường lửa (firewall) không chặn cổng 8080
 
-## 🎯 Available Scripts
+### Lỗi không tải được dữ liệu
+Nếu dữ liệu không hiển thị:
+1. Kiểm tra kết nối mạng
+2. Đảm bảo server đang chạy ở cổng 8080
+3. Kiểm tra console browser để xem lỗi chi tiết
 
-```bash
-# Development
-pnpm dev                 # Start dev server (port 8080)
-pnpm typecheck           # TypeScript type checking
+## Tối ưu hóa mobile
 
-# Database
-pnpm prisma:generate     # Generate Prisma Client
-pnpm prisma:push         # Push schema to database
-pnpm prisma:seed         # Seed database with sample data
-pnpm db:setup            # Complete database setup
-pnpm db:studio           # Open Prisma Studio GUI
-pnpm db:reset            # Reset database (WARNING: deletes all data)
+Ứng dụng đã được tối ưu hóa cho thiết bị di động với:
+- Giao diện responsive thích ứng với mọi kích thước màn hình
+- Các thành phần tương tác cảm ứng (touch-friendly)
+- Tối ưu hiệu suất cho thiết bị di động
+- Hỗ trợ cả chế độ sáng và tối
 
-# Build & Production
-pnpm build               # Build for production
-pnpm build:client        # Build client only
-pnpm build:server        # Build server only
-pnpm start               # Start production server
+## Đóng góp
 
-# Code Quality
-pnpm format.fix          # Format code with Prettier
-pnpm test                # Run tests
-```
+1. Fork repository
+2. Tạo feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit thay đổi (`git commit -m 'Add some AmazingFeature'`)
+4. Push lên branch (`git push origin feature/AmazingFeature`)
+5. Mở Pull Request
 
-## 🔑 API Routes
+## Giấy phép
 
-### Authentication
-- `POST /api/auth/register` - Register new user
-- `POST /api/auth/login` - Login with email/password
-- `GET /api/auth/google` - Initiate Google OAuth
-- `GET /api/auth/google/callback` - Google OAuth callback
-
-### User
-- `GET /api/me` - Get current user
-- `GET /api/user/profile` - Get user profile
-- `PUT /api/user/profile` - Update user profile
-- `GET /api/user/skills` - Get user skills
-- `POST /api/user/skills` - Add skill
-- `DELETE /api/user/skills/:id` - Remove skill
-- `GET /api/user/cvs` - Get user CVs
-- `POST /api/user/cvs` - Upload CV
-- `DELETE /api/user/cvs/:id` - Delete CV
-
-### Jobs
-- `GET /api/jobs` - List all jobs
-- `GET /api/jobs/:id` - Get job details
-- `POST /api/jobs` - Create job (Employer/Admin only)
-- `PUT /api/jobs/:id` - Update job
-- `DELETE /api/jobs/:id` - Delete job
-
-### Companies
-- `GET /api/companies` - List all companies
-- `GET /api/companies/:id` - Get company details
-- `POST /api/companies` - Create company (Employer/Admin only)
-- `PUT /api/companies/:id` - Update company
-
-### Admin
-- `GET /api/admin/dashboard/stats` - Dashboard statistics
-- `GET /api/admin/users` - List all users
-- `GET /api/admin/jobs` - List all jobs
-- `GET /api/admin/companies` - List all companies
-
-## 🎨 UI Components
-
-The project includes a comprehensive UI component library built with Radix UI and TailwindCSS:
-
-- **Forms**: Input, Select, Checkbox, Radio, Switch, Textarea
-- **Data Display**: Table, Card, Badge, Avatar, Separator
-- **Feedback**: Alert, Toast, Dialog, Alert Dialog
-- **Navigation**: Tabs, Accordion, Dropdown Menu, Navigation Menu
-- **Layout**: Scroll Area, Resizable Panels
-- **Others**: Button, Tooltip, Popover, Calendar, Command Palette
-
-## 🌍 Internationalization
-
-The app supports multiple languages using i18next:
-
-- English (en-us)
-- Vietnamese (vi)
-
-Translation files are located in `client/i18n.ts`.
-
-## 🔒 Security
-
-- ✅ **Password Hashing**: bcrypt with salt rounds
-- ✅ **JWT Tokens**: 7-day expiration, HTTP-only recommended
-- ✅ **Input Validation**: Zod schema validation on all endpoints
-- ✅ **CORS**: Configured for development
-- ✅ **File Upload Limits**: 10MB max file size
-- ✅ **SQL Injection Protection**: Prisma parameterized queries
-
-## 📄 Database Schema
-
-Main models:
-- **User**: User accounts with roles (CANDIDATE, EMPLOYER, ADMIN)
-- **Job**: Job postings
-- **Company**: Company profiles
-- **Skill**: Skills catalog
-- **Course**: Learning courses
-- **Application**: Job applications
-- **CV**: User resumes
-- **SavedJob**: Bookmarked jobs
-
-See `prisma/schema.prisma` for the complete schema.
-
-## 🚀 Deployment
-
-### Production Build
-```bash
-pnpm build
-pnpm start
-```
-
-### Environment Variables (Production)
-```env
-DATABASE_URL="postgresql://..." # Switch to PostgreSQL for production
-JWT_SECRET="use-a-strong-random-secret"
-GOOGLE_CLIENT_ID="production-client-id"
-GOOGLE_CLIENT_SECRET="production-client-secret"
-GOOGLE_CALLBACK_URL="https://yourdomain.com/api/auth/google/callback"
-CLIENT_URL="https://yourdomain.com"
-```
-
-### Deployment Platforms
-- **Vercel**: Frontend + Serverless functions
-- **Netlify**: Static frontend + Functions
-- **Railway**: Full-stack deployment
-- **Heroku**: Full-stack deployment
-- **Docker**: Containerized deployment
-
-## 📝 Code Optimization
-
-This project has been optimized for maintainability. See [OPTIMIZATION_SUMMARY.md](./OPTIMIZATION_SUMMARY.md) for details on:
-- Removed duplicate files (~900 lines of code)
-- Organized import structure
-- Added JSDoc documentation
-- Clean route organization
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📜 License
-
-This project is licensed under the MIT License.
-
-## 🙏 Acknowledgments
-
-- Built with [Fusion Starter](https://github.com/fusion-starter)
-- UI components from [shadcn/ui](https://ui.shadcn.com/)
-- Icons from [Lucide](https://lucide.dev/)
-
----
-
-**Happy Coding! 🎉**
+MIT

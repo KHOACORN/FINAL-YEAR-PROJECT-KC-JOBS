@@ -4,7 +4,7 @@ import path from "path";
 
 export default defineConfig(({ mode }) => ({
   root: path.resolve(__dirname, "client"),
-  publicDir: path.resolve(__dirname, "client/public"),
+  publicDir: path.resolve(__dirname, "public"), // Change this line
   server: {
     host: "::",
     port: 8080,
@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => ({
         path.resolve(__dirname, "client"),
         path.resolve(__dirname, "shared"),
         path.resolve(__dirname, "node_modules"),
+        path.resolve(__dirname, "public"), // Add this line
       ],
       // ✅ CHỈ CHẶN các file nhạy cảm
       deny: [".env", ".env.*", "*.{crt,pem}"],

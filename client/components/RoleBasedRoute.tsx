@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 interface RoleBasedRouteProps {
   children: ReactNode;
-  allowedRoles: Array<"ADMIN" | "EMPLOYER" | "CANDIDATE">;
+  allowedRoles: Array<"ADMIN" | "EMPLOYER" | "CANDIDATE" | "GUEST">;
   redirectTo?: string;
   showAccessDenied?: boolean; // Hiển thị trang Access Denied thay vì redirect
 }
@@ -49,6 +49,7 @@ export default function RoleBasedRoute({
           if (r === 'CANDIDATE') return 'Ứng viên';
           if (r === 'EMPLOYER') return 'Nhà tuyển dụng';
           if (r === 'ADMIN') return 'Quản trị viên';
+          if (r === 'GUEST') return 'Khách tham quan';
           return r;
         }).join(', ')}`
       });
@@ -67,7 +68,8 @@ export default function RoleBasedRoute({
     const defaultRedirect = {
       ADMIN: "/admin",
       EMPLOYER: "/employer/dashboard",
-      CANDIDATE: "/dashboard"
+      CANDIDATE: "/dashboard",
+      GUEST: "/guest/dashboard"
     };
     
     return <Navigate to={defaultRedirect[user.role]} replace />;

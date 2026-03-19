@@ -9,13 +9,13 @@ import { Role } from "@prisma/client";
 import { configurePassport } from "./config/passport";
 
 // ==================== MIDDLEWARE ====================
-import { requireAuth, requireRole } from "./middleware/auth";
+import { requireAuth, requireRole, optionalAuth } from "./middleware/auth";
 
 // ==================== CONTROLLERS ====================
-import { getJobs, getJobById, createJob, updateJob, deleteJob } from "./controllers/jobsController";
-import { getSkills, getSkillById, createSkill, updateSkill, deleteSkill } from "./controllers/skillsController";
+import { getJobs, getJobById, createJob, updateJob, deleteJob, getSuggestedCandidates } from "./controllers/jobsController";
+import { getSkills, getSkillById, createSkill, updateSkill, deleteSkill, seedSkills } from "./controllers/skillsController";
 import { getCourses, getCourseById, getRecommendedCourses, createCourse, updateCourse, deleteCourse } from "./controllers/coursesController";
-import { getApplications, getApplication, createApplication, withdrawApplication, getRecommendedJobs, sendDirectMessage } from "./controllers/applicationController";
+import { getApplications, getApplication, createApplication, withdrawApplication, getRecommendedJobs, sendDirectMessage, respondToApplication } from "./controllers/applicationController";
 import {
   createContactMessage,
   getContactMessages,
@@ -29,12 +29,16 @@ import { getAllCandidates, getProfile, getCurrentUserProfile } from "./controlle
 import { handleDemo } from "./routes/demo";
 import { postLogin, postRegister } from "./routes/auth";
 import { getMe, postApply, postUploadCV } from "./routes/protected";
-import { getCompanies, getCompanyById, createCompany, updateCompany, uploadCompanyLogo, uploadLogoMiddleware } from "./routes/companies";
+import { getCompanies, getCompanyById, createCompany, updateCompany, uploadCompanyLogo, deleteCompanyLogo, deleteCompany, uploadLogoMiddleware, uploadLogoTemp } from "./routes/companies";
 import { getApplicationById, updateApplication, deleteApplication, sendDirectMessage as sendDirectMessageRoute } from "./routes/ApplicationsRoutes";
+import { getVerifyEmail, postVerifyEmail, postResendVerification } from "./routes/verifyEmail";
+import { uploadJobImageRoute, uploadJobImageForNewJobRoute } from "./routes/jobImages";
 import userRoutes from "./routes/user";
 import adminRoutes from "./routes/admin";
 import googleAuthRoutes from "./routes/googleAuth";
 import contactRoutes from "./routes/contact";
+import blogRoutes from "./routes/blog";
+import chatRoutes from "./routes/chat";
 
 /**
  * Creates and configures the Express application
@@ -75,6 +79,9 @@ export function createServer() {
   app.delete("/api/applications/:id", requireAuth, deleteApplication);
   // Route for sending direct messages from employer to candidate
   app.post("/api/applications/message", requireAuth, sendDirectMessageRoute);
+  // Route for responding to applications (new)
+  app.post("/api/applications/:id/response", requireAuth, respondToApplication);
+  
   // Route for getting all candidates (for employers)
   app.get("/api/candidates", requireAuth, getAllCandidates);
   // Route for getting user by ID
@@ -92,6 +99,8 @@ export function createServer() {
   app.post("/api/skills", requireAuth, requireRole([Role.ADMIN]), createSkill);
   app.put("/api/skills/:id", requireAuth, requireRole([Role.ADMIN]), updateSkill);
   app.delete("/api/skills/:id", requireAuth, requireRole([Role.ADMIN]), deleteSkill);
+  // Seed skills endpoint
+  app.post("/api/skills/seed", requireAuth, requireRole([Role.ADMIN]), seedSkills);
 
   // ==================== COURSES ====================
   app.get("/api/courses", getCourses);
@@ -102,26 +111,48 @@ export function createServer() {
   app.delete("/api/courses/:id", requireAuth, deleteCourse);
 
   // ==================== JOBS ====================
-  app.get("/api/jobs", getJobs);
+  app.get("/api/jobs", optionalAuth, getJobs);
   app.get("/api/jobs/:id", getJobById);
   app.post("/api/jobs", requireAuth, requireRole([Role.EMPLOYER, Role.ADMIN]), createJob);
   app.put("/api/jobs/:id", requireAuth, updateJob);
   app.delete("/api/jobs/:id", requireAuth, deleteJob);
+  // New route for getting suggested candidates for a job
+  app.get("/api/jobs/:id/candidates", requireAuth, requireRole([Role.EMPLOYER, Role.ADMIN]), getSuggestedCandidates);
 
   // ==================== COMPANIES ====================
   app.get("/api/companies", getCompanies);
   app.get("/api/companies/:id", getCompanyById);
   app.post("/api/companies", requireAuth, requireRole([Role.EMPLOYER, Role.ADMIN]), createCompany);
   app.put("/api/companies/:id", requireAuth, updateCompany);
+  app.delete("/api/companies/:id", requireAuth, deleteCompany);
   // Route for uploading company logo
   app.post("/api/companies/:id/logo", requireAuth, uploadLogoMiddleware.single('logo'), uploadCompanyLogo);
+  // Route for deleting company logo
+  app.delete("/api/companies/:id/logo", requireAuth, deleteCompanyLogo);
+  // Route for uploading company logo temporarily (before company creation)
+  app.post("/api/companies/upload-logo-temp", requireAuth, uploadLogoMiddleware.single('image'), uploadLogoTemp);
 
   // ==================== ADMIN ====================
   app.use("/api/admin", adminRoutes);
   app.get("/api/admin/health", requireAuth, requireRole([Role.ADMIN]), (_req, res) => res.json({ ok: true }));
 
+  // ==================== BLOG ====================
+  app.use("/api/blogs", blogRoutes);
+
   // Contact routes
   app.use('/api/contact', contactRoutes);
+
+  // Chat routes
+  app.use('/api/chat', chatRoutes);
+  
+    // ==================== EMAIL VERIFICATION ====================
+    app.get('/api/verify-email', getVerifyEmail);
+    app.post('/api/verify-email', postVerifyEmail);
+    app.post('/api/resend-verification', postResendVerification);
+    
+    // ==================== JOB IMAGES ====================
+    app.post('/api/jobs/:id/image', requireAuth, ...uploadJobImageRoute);
+    app.post('/api/jobs/temp-image', requireAuth, ...uploadJobImageForNewJobRoute);
 
   return app;
 }

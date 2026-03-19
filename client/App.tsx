@@ -27,6 +27,7 @@ import Terms from "./pages/Terms";
 import AccessDenied from "./pages/AccessDenied";
 import NotFound from "./pages/NotFound";
 import Contact from "./pages/Contact";
+import About from "./pages/About";
 
 // Pages - Protected
 import Index from "./pages/Home";
@@ -34,10 +35,10 @@ import UserDashboard from "./pages/UserDashboard";
 import EmployerDashboard from "./pages/EmployerDashboard";
 import UserProfile from "./pages/UserProfile";
 import CVManagement from "./pages/CVManagement";
-import CompanyManagement from "./pages/CompanyManagement";
 import Jobs from "./pages/Jobs";
 import JobDetail from "./pages/JobDetail";
 import PostJob from "./pages/PostJob";
+import ManageJobsComplete from "./pages/ManageJobsComplete";
 import Companies from "./pages/Companies";
 import CompanyDetail from "./pages/CompanyDetails";
 import Candidates from "./pages/Candidates";
@@ -45,11 +46,15 @@ import CandidateDetail from "./pages/CandidateDetail";
 import Courses from "./pages/Courses";
 import CourseDetail from "./pages/CourseDetail";
 import CourseRecommendations from "./pages/CourseRecommendations";
+import CourseSpecial from "./pages/CourseSpecial";
+import Settings from "./pages/Settings";
+import GuestDashboard from "./pages/GuestDashboard";
 
 // Admin Components
 import AdminPage from "./pages/AdminPage";
 import AdminLogin from "./pages/AdminLogin";
 import AdminLayout from "./components/admin/AdminLayout";
+import EmailVerification from "./pages/EmailVerification";
 import AdminDashboard from "./components/admin/AdminDashboard";
 import AdminUsers from "./components/admin/AdminUsers";
 import AdminJobs from "./components/admin/AdminJobs";
@@ -59,6 +64,16 @@ import AdminApplications from "./components/admin/AdminApplications";
 import AdminMedia from "./components/admin/AdminMedia";
 import AdminContactMessages from "./components/admin/AdminContactMessages";
 import AdminSettings from "./components/admin/AdminSettings";
+import AdminBlogs from "./components/admin/AdminBlogs";
+import AdminBlogEdit from "./components/admin/AdminBlogEdit";
+// Import new admin create components
+import AdminUserCreate from "./components/admin/AdminUserCreate";
+import AdminJobCreate from "./components/admin/AdminJobCreate";
+import AdminCompanyCreate from "./components/admin/AdminCompanyCreate";
+
+import Blog from "./pages/Blog";
+import BlogDetail from "./pages/BlogDetail";
+
 // Configure Zod to use i18n for error messages
 z.setErrorMap(zodI18nMap);
 
@@ -106,9 +121,19 @@ const App = () => (
               <Route
                 path="/dashboard"
                 element={
-                  <RoleBasedRoute allowedRoles={["CANDIDATE", "ADMIN"]}>
+                  <RoleBasedRoute allowedRoles={["CANDIDATE", "GUEST", "ADMIN"]}>
                     <Layout>
                       <UserDashboard />
+                    </Layout>
+                  </RoleBasedRoute>
+                }
+              />
+              <Route
+                path="/guest/dashboard"
+                element={
+                  <RoleBasedRoute allowedRoles={["GUEST", "ADMIN"]}>
+                    <Layout>
+                      <GuestDashboard />
                     </Layout>
                   </RoleBasedRoute>
                 }
@@ -134,21 +159,21 @@ const App = () => (
                 }
               />
               <Route
+                path="/settings"
+                element={
+                  <ProtectedRoute>
+                    <Layout>
+                      <Settings />
+                    </Layout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/cv-management"
                 element={
                   <RoleBasedRoute allowedRoles={["CANDIDATE", "ADMIN"]}>
                     <Layout>
                       <CVManagement />
-                    </Layout>
-                  </RoleBasedRoute>
-                }
-              />
-              <Route
-                path="/company-management"
-                element={
-                  <RoleBasedRoute allowedRoles={["EMPLOYER", "ADMIN"]}>
-                    <Layout>
-                      <CompanyManagement />
                     </Layout>
                   </RoleBasedRoute>
                 }
@@ -177,10 +202,20 @@ const App = () => (
               />
               <Route
                 path="/post-job"
-                element={
+               element={
                   <RoleBasedRoute allowedRoles={["EMPLOYER", "ADMIN"]}>
                     <Layout>
                       <PostJob />
+                    </Layout>
+                  </RoleBasedRoute>
+                }
+              />
+              <Route
+                path="/manage-jobs"
+            element={
+                  <RoleBasedRoute allowedRoles={["EMPLOYER", "ADMIN"]}>
+                    <Layout>
+                      <ManageJobsComplete />
                     </Layout>
                   </RoleBasedRoute>
                 }
@@ -207,7 +242,19 @@ const App = () => (
                   </ProtectedRoute>
                 }
               />
-
+              
+              {/* Employer Dashboard Tabs */}
+              <Route
+                path="/applications"
+                element={
+                  <RoleBasedRoute allowedRoles={["EMPLOYER", "ADMIN"]}>
+                    <Layout>
+                      <EmployerDashboard initialTab="applications" />
+                    </Layout>
+                  </RoleBasedRoute>
+                }
+              />
+              
               {/* ==================== OTHER ROUTES ==================== */}
               <Route
                 path="/candidates"
@@ -250,6 +297,16 @@ const App = () => (
                 }
               />
               <Route
+                path="/course-special"
+                element={
+                  <RoleBasedRoute allowedRoles={["CANDIDATE", "ADMIN"]}>
+                    <Layout>
+                      <CourseSpecial />
+                    </Layout>
+                  </RoleBasedRoute>
+                }
+              />
+              <Route
                 path="/courses/:id"
                 element={
                   <ProtectedRoute>
@@ -259,16 +316,27 @@ const App = () => (
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path="/contact"
-                element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <Contact />
-                    </Layout>
-                  </ProtectedRoute>
-                }
-              />
+              <Route path="/contact" element={
+                <Layout>
+                  <Contact />
+                </Layout>
+              } />
+              <Route path="/about" element={
+                <Layout>
+                  <About />
+                </Layout>
+              } />
+              <Route path="/verify-email" element={<EmailVerification />} />
+              <Route path="/blog" element={
+                <Layout>
+                  <Blog />
+                </Layout>
+              } />
+              <Route path="/blog/:slug" element={
+                <Layout>
+                  <BlogDetail />
+                </Layout>
+              } />
 
               {/* ==================== ADMIN PANEL ==================== */}
               <Route
@@ -281,12 +349,18 @@ const App = () => (
               >
                 <Route index element={<AdminDashboard />} />
                 <Route path="users" element={<AdminUsers />} />
+                <Route path="users/new" element={<AdminUserCreate />} />
                 <Route path="jobs" element={<AdminJobs />} />
+                <Route path="jobs/new" element={<AdminJobCreate />} />
                 <Route path="companies" element={<AdminCompanies />} />
+                <Route path="companies/new" element={<AdminCompanyCreate />} />
                 <Route path="courses" element={<AdminCourses />} />
                 <Route path="applications" element={<AdminApplications />} />
                 <Route path="media" element={<AdminMedia />} />
                 <Route path="contact" element={<AdminContactMessages />} />
+                <Route path="blogs" element={<AdminBlogs />} />
+                <Route path="blogs/new" element={<AdminBlogEdit />} />
+                <Route path="blogs/:id/edit" element={<AdminBlogEdit />} />
                 <Route path="settings" element={<AdminSettings />} />
               </Route>
 

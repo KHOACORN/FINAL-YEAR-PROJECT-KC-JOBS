@@ -18,17 +18,26 @@ export function configurePassport() {
         clientID: process.env.GOOGLE_CLIENT_ID!,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
         callbackURL: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:8080/api/auth/google/callback',
+        passReqToCallback: true, // Enable passing request to callback
+        scope: ['profile', 'email'],
       },
-      async (accessToken, refreshToken, profile, done) => {
+      async (req, accessToken, refreshToken, profile, done) => {
         try {
-          console.log('Google OAuth profile:', profile);
+          console.log('=== Google OAuth Callback ===');
+          console.log('Profile:', profile);
+          console.log('State (role) from req.query:', req.query.state);
           
           const email = profile.emails?.[0]?.value;
           const name = profile.displayName;
           const googleId = profile.id;
           const avatarUrl = profile.photos?.[0]?.value;
+          
+          // Get role from state parameter - handle both query and session state
+          let role = req.query.state as string || 'CANDIDATE';
+          console.log('Role extracted:', role);
 
           if (!email) {
+            console.error('No email found in Google profile');
             return done(new Error('No email found in Google profile'));
           }
 
@@ -38,8 +47,10 @@ export function configurePassport() {
           });
 
           if (user) {
+            console.log('Existing user found:', user.email, 'Role:', user.role);
             // User exists - update Google info if not set
             if (!user.googleId) {
+              console.log('Linking Google account to existing user');
               user = await prisma.user.update({
                 where: { id: user.id },
                 data: {
@@ -48,9 +59,12 @@ export function configurePassport() {
                   avatarUrl: avatarUrl || user.avatarUrl,
                 },
               });
+            } else {
+              console.log('User already has Google ID linked');
             }
           } else {
-            // Create new user
+            console.log('Creating new user with role:', role);
+            // Create new user with the role from state parameter
             user = await prisma.user.create({
               data: {
                 email,
@@ -59,12 +73,13 @@ export function configurePassport() {
                 authProvider: 'google',
                 avatarUrl,
                 passwordHash: '', // Empty for Google OAuth users
-                role: 'CANDIDATE',
+                role: role as 'CANDIDATE' | 'EMPLOYER',
                 isActive: true,
               },
             });
           }
 
+          console.log('Authentication successful for user:', user.id);
           return done(null, user);
         } catch (error) {
           console.error('Google OAuth error:', error);

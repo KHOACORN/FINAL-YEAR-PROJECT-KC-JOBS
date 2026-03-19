@@ -95,6 +95,13 @@ interface Application {
       proficiency?: number;
       yearsOfExperience?: number;
     }[];
+    skills?: {
+      id: string;
+      name: string;
+      category?: string;
+      proficiency?: number;
+      yearsOfExperience?: number;
+    }[];
   };
   cv?: {
     id: string;
@@ -123,34 +130,112 @@ export default function CandidateDetail() {
     const fetchApplications = async () => {
       try {
         setLoading(true);
+        console.log('Fetching applications for candidate ID:', id);
         
         // Fetch applications for this candidate
         const applicationsResponse = await applicationsApi.getAll({ userId: id });
+        console.log('Applications response:', applicationsResponse);
+        
         const applicationsData = applicationsResponse.applications || [];
         setApplications(applicationsData);
+        console.log('Applications data:', applicationsData);
         
         // Set the first application as selected by default
         if (applicationsData.length > 0) {
           const firstApplication = applicationsData[0];
+          console.log('First application:', firstApplication);
+          
           setSelectedApplication(firstApplication);
           setNewStatus(firstApplication.status);
           
-          // Fetch candidate profile data
-          try {
-            const userResponse = await userApi.getById(firstApplication.userId);
-            // Update the user data in the selected application
+          // Transform userSkills to skills if they exist in the application data
+          if (firstApplication.user.userSkills) {
+            const transformedUser = {
+              ...firstApplication.user,
+              skills: firstApplication.user.userSkills.map((us: any) => ({
+                ...us.skill,
+                proficiency: us.proficiency,
+                yearsOfExperience: us.yearsOfExperience,
+              }))
+            };
+            
             setSelectedApplication(prev => ({
               ...prev,
-              user: {
-                ...prev.user,
-                ...userResponse.user
-              }
+              user: transformedUser
             }));
-          } catch (userError) {
-            console.error('Error fetching user data:', userError);
+            console.log('Transformed user with skills:', transformedUser);
+          } else {
+            console.log('No userSkills found in application data');
+            // If userSkills don't exist in application data, fetch full user profile
+            try {
+              console.log('Fetching full user profile for ID:', id || firstApplication.userId);
+              const userResponse = await userApi.getById(id || firstApplication.userId);
+              console.log('User profile response:', userResponse);
+              
+              // Transform userSkills to skills in the fetched user data
+              const transformedUser = {
+                ...userResponse.user,
+                skills: userResponse.user.userSkills?.map((us: any) => ({
+                  ...us.skill,
+                  proficiency: us.proficiency,
+                  yearsOfExperience: us.yearsOfExperience,
+                })) || []
+              };
+              
+              setSelectedApplication(prev => ({
+                ...prev,
+                user: {
+                  ...prev.user,
+                  ...transformedUser,
+                  // Ensure we preserve the id from the application user data
+                  id: transformedUser.id || prev.user.id
+                }
+              }));
+              console.log('Transformed user from profile fetch:', transformedUser);
+            } catch (userError) {
+              console.error('Error fetching user data:', userError);
+            }
           }
         } else {
-          setError('Ứng viên này chưa có hồ sơ ứng tuyển nào');
+          console.log('No applications found for candidate, fetching user profile directly');
+          // If no applications, fetch user profile directly
+          try {
+            const userResponse = await userApi.getById(id!);
+            console.log('User profile response:', userResponse);
+            
+            // Create a minimal application object with user data
+            const minimalApplication: Application = {
+              id: 'no-applications',
+              jobId: '',
+              userId: userResponse.user.id,
+              status: 'PENDING',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              job: {
+                id: '',
+                title: '',
+                company: {
+                  id: '',
+                  name: '',
+                }
+              },
+              user: {
+                ...userResponse.user,
+                skills: userResponse.user.userSkills?.map((us: any) => ({
+                  ...us.skill,
+                  proficiency: us.proficiency,
+                  yearsOfExperience: us.yearsOfExperience,
+                })) || []
+              }
+            };
+            
+            setSelectedApplication(minimalApplication);
+            setError(null);
+            console.log('Created minimal application with user data:', minimalApplication);
+          } catch (userError) {
+            console.error('Error fetching user data:', userError);
+            setError('Không thể tải thông tin ứng viên');
+          }
         }
       } catch (err: any) {
         console.error('Error fetching applications:', err);
@@ -162,6 +247,8 @@ export default function CandidateDetail() {
 
     if (id) {
       fetchApplications();
+    } else {
+      setError('Không tìm thấy ID ứng viên');
     }
   }, [id]);
 
@@ -193,7 +280,7 @@ export default function CandidateDetail() {
 
       toast({
         title: 'Thành công!',
-        description: 'Đã cập nhật trạng thái hồ sơ ứng tuyển',
+        description: 'Đã cập nhật trạng thái hồ sơ ứng tuyển. Thông báo đã được gửi đến ứng viên.',
       });
 
       setIsStatusDialogOpen(false);
@@ -306,7 +393,7 @@ Trân trọng,`;
   if (loading) {
     return (
       <div className="container py-8 flex items-center justify-center min-h-[60vh]">
-        <div className="text-center">
+        <div className="text-center px-4">
           <Loader2 className="h-12 w-12 animate-spin mx-auto mb-4 text-primary" />
           <p className="text-muted-foreground">Đang tải thông tin ứng viên...</p>
         </div>
@@ -314,15 +401,15 @@ Trân trọng,`;
     );
   }
 
-  if (error || !selectedApplication) {
+  if (error || (!loading && !selectedApplication)) {
     return (
       <div className="container py-8">
         <Card>
           <CardContent className="pt-6 text-center">
             <XCircle className="h-12 w-12 mx-auto mb-4 text-destructive" />
             <h3 className="text-lg font-semibold mb-2">Không tìm thấy thông tin ứng viên</h3>
-            <p className="text-muted-foreground mb-4">{error || 'Ứng viên này chưa có hồ sơ ứng tuyển nào'}</p>
-            <Button onClick={() => navigate(-1)}>
+            <p className="text-muted-foreground mb-4 px-4">{error || 'Không thể tải thông tin ứng viên'}</p>
+            <Button onClick={() => navigate(-1)} className="mx-auto">
               <ArrowLeft className="h-4 w-4 mr-2" />
               Quay lại
             </Button>
@@ -332,16 +419,290 @@ Trân trọng,`;
     );
   }
 
+  // Show a different message when there are no applications but we have user data
+  if (selectedApplication && selectedApplication.id === 'no-applications') {
+    return (
+      <div className="container py-8">
+        {/* Back Button */}
+        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6">
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Quay lại
+        </Button>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Sidebar */}
+          <motion.div
+            className="lg:col-span-1"
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            <Card>
+              <CardHeader className="text-center">
+                <Avatar className="h-24 w-24 sm:h-32 sm:w-32 mx-auto mb-4 border-4 border-primary/20">
+                  <AvatarImage src={selectedApplication.user.avatarUrl || undefined} alt={selectedApplication.user.name} />
+                  <AvatarFallback className="text-xl sm:text-2xl">{selectedApplication.user.name[0]}</AvatarFallback>
+                </Avatar>
+                <CardTitle className="text-xl sm:text-2xl">{selectedApplication.user.name}</CardTitle>
+                {selectedApplication.user.title && <CardDescription className="text-base">{selectedApplication.user.title}</CardDescription>}
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Separator />
+                
+                {/* Contact Info */}
+                <div className="space-y-3">
+                  {selectedApplication.user.address && (
+                    <div className="flex items-start gap-3 text-sm">
+                      <MapPin className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                      <span>{selectedApplication.user.address}</span>
+                    </div>
+                  )}
+                  <div className="flex items-start gap-3 text-sm">
+                    <Mail className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                    <a href={`mailto:${selectedApplication.user.email}`} className="text-primary hover:underline break-all">
+                      {selectedApplication.user.email}
+                    </a>
+                  </div>
+                  {selectedApplication.user.phone && (
+                    <div className="flex items-start gap-3 text-sm">
+                      <Phone className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                      <a href={`tel:${selectedApplication.user.phone}`} className="hover:text-primary">
+                        {selectedApplication.user.phone}
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {/* Social Links */}
+                {(selectedApplication.user.website || selectedApplication.user.linkedin || selectedApplication.user.github) && (
+                  <>
+                    <Separator />
+                    <div className="space-y-2">
+                      <h4 className="font-semibold text-sm">Liên kết</h4>
+                      {selectedApplication.user.website && (
+                        <div className="flex items-start gap-3 text-sm">
+                          <Globe className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                          <a href={selectedApplication.user.website.startsWith('http') ? selectedApplication.user.website : `https://${selectedApplication.user.website}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">
+                            Website
+                          </a>
+                        </div>
+                      )}
+                      {selectedApplication.user.linkedin && (
+                        <div className="flex items-start gap-3 text-sm">
+                          <Linkedin className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                          <a href={selectedApplication.user.linkedin.startsWith('http') ? selectedApplication.user.linkedin : `https://${selectedApplication.user.linkedin}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                            LinkedIn
+                          </a>
+                        </div>
+                      )}
+                      {selectedApplication.user.github && (
+                        <div className="flex items-start gap-3 text-sm">
+                          <Github className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                          <a href={selectedApplication.user.github.startsWith('http') ? selectedApplication.user.github : `https://${selectedApplication.user.github}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                            GitHub
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                <Separator />
+
+                {/* Actions */}
+                <div className="space-y-2">
+                  <div className="grid grid-cols-3 gap-2">
+                    <Button 
+                      onClick={() => {
+                        const mailtoLink = `mailto:${selectedApplication.user.email}`;
+                        window.open(mailtoLink, '_blank');
+                      }} 
+                      className="flex flex-col items-center justify-center h-16"
+                      size="sm"
+                    >
+                      <Mail className="h-4 w-4" />
+                      <span className="text-xs mt-1">Email</span>
+                    </Button>
+                    {selectedApplication.user.phone && (
+                      <Button 
+                        variant="outline" 
+                        asChild 
+                        className="flex flex-col items-center justify-center h-16"
+                        size="sm"
+                      >
+                        <a href={`tel:${selectedApplication.user.phone}`}>
+                          <Phone className="h-4 w-4" />
+                          <span className="text-xs mt-1">Gọi</span>
+                        </a>
+                      </Button>
+                    )}
+                    <Button 
+                      variant="outline" 
+                      onClick={() => {
+                        // For now, just show an alert since there's no application to update
+                        alert('Người dùng này chưa ứng tuyển vị trí nào nên không thể cập nhật trạng thái.');
+                      }}
+                      className="flex flex-col items-center justify-center h-16"
+                      size="sm"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span className="text-xs mt-1">Trạng thái</span>
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          {/* Main Content */}
+          <motion.div
+            className="lg:col-span-2"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.1 }}
+          >
+            <Tabs defaultValue="overview" className="space-y-6">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="overview">Tổng quan</TabsTrigger>
+                <TabsTrigger value="skills">Kỹ năng</TabsTrigger>
+              </TabsList>
+
+              {/* Overview Tab */}
+              <TabsContent value="overview" className="space-y-6">
+                {selectedApplication.user.bio && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Giới thiệu</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-muted-foreground leading-relaxed break-words">{selectedApplication.user.bio}</p>
+                    </CardContent>
+                  </Card>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {selectedApplication.user.experience && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg flex items-center gap-2">
+                          <Briefcase className="h-5 w-5" />
+                          Kinh nghiệm
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words">{selectedApplication.user.experience}</p>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {selectedApplication.user.education && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg flex items-center gap-2">
+                          <GraduationCap className="h-5 w-5" />
+                          Học vấn
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words">{selectedApplication.user.education}</p>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {selectedApplication.user.expectedSalary && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg flex items-center gap-2">
+                          <DollarSign className="h-5 w-5" />
+                          Mức lương mong muốn
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-sm text-muted-foreground break-words">{selectedApplication.user.expectedSalary}</p>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {selectedApplication.user.availableDate && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg flex items-center gap-2">
+                          <Clock className="h-5 w-5" />
+                          Có thể làm việc
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-sm text-muted-foreground break-words">{selectedApplication.user.availableDate}</p>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              </TabsContent>
+
+              {/* Skills Tab */}
+              <TabsContent value="skills" className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Kỹ năng</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {selectedApplication.user.skills && selectedApplication.user.skills.length > 0 ? (
+                      <div className="space-y-4">
+                        {selectedApplication.user.skills.map((skill) => (
+                          <div key={skill.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border rounded-lg">
+                            <div className="flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-medium">{skill.name}</span>
+                                {skill.category && (
+                                  <Badge variant="outline" className="text-xs">{skill.category}</Badge>
+                                )}
+                              </div>
+                              {skill.yearsOfExperience && (
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  {skill.yearsOfExperience} năm kinh nghiệm
+                                </p>
+                              )}
+                            </div>
+                            {skill.proficiency && (
+                              <div className="flex items-center gap-1">
+                                {[...Array(5)].map((_, i) => (
+                                  <Star
+                                    key={i}
+                                    className={`h-4 w-4 ${
+                                      i < skill.proficiency!
+                                        ? 'fill-yellow-400 text-yellow-400'
+                                        : 'text-gray-300'
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground text-center py-8">
+                        Ứng viên chưa cập nhật kỹ năng
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
+          </motion.div>
+        </div>
+      </div>
+    );
+  }
+
   const candidate = selectedApplication.user;
 
   return (
     <div className="container py-8">
       {/* Back Button */}
-      <Button variant="ghost" asChild className="mb-6">
-        <Link to="/employer-dashboard">
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Quay lại dashboard
-        </Link>
+      <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6">
+        <ArrowLeft className="h-4 w-4 mr-2" />
+        Quay lại
       </Button>
 
       {/* Application Selector - If candidate has multiple applications */}
@@ -352,7 +713,7 @@ Trân trọng,`;
             <CardDescription>Ứng viên này đã ứng tuyển {applications.length} vị trí</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {applications.map((app) => (
                 <div
                   key={app.id}
@@ -366,8 +727,8 @@ Trân trọng,`;
                       : 'hover:border-primary/50'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-semibold">{app.job.title}</h4>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                    <h4 className="font-semibold text-sm sm:text-base">{app.job.title}</h4>
                     <Badge className={getStatusColor(app.status)}>{getStatusText(app.status)}</Badge>
                   </div>
                   <p className="text-sm text-muted-foreground">{app.job.company.name}</p>
@@ -377,6 +738,17 @@ Trân trọng,`;
                 </div>
               ))}
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Show message when there are no applications */}
+      {applications.length === 0 && selectedApplication && selectedApplication.id !== 'no-applications' && (
+        <Card className="mb-6">
+          <CardContent className="pt-6 text-center">
+            <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+            <h3 className="text-lg font-semibold mb-2">Chưa có hồ sơ ứng tuyển</h3>
+            <p className="text-muted-foreground mb-4">Ứng viên này chưa ứng tuyển vị trí nào</p>
           </CardContent>
         </Card>
       )}
@@ -391,11 +763,11 @@ Trân trọng,`;
         >
           <Card>
             <CardHeader className="text-center">
-              <Avatar className="h-32 w-32 mx-auto mb-4 border-4 border-primary/20">
+              <Avatar className="h-24 w-24 sm:h-32 sm:w-32 mx-auto mb-4 border-4 border-primary/20">
                 <AvatarImage src={candidate.avatarUrl || undefined} alt={candidate.name} />
-                <AvatarFallback className="text-2xl">{candidate.name[0]}</AvatarFallback>
+                <AvatarFallback className="text-xl sm:text-2xl">{candidate.name[0]}</AvatarFallback>
               </Avatar>
-              <CardTitle className="text-2xl">{candidate.name}</CardTitle>
+              <CardTitle className="text-xl sm:text-2xl">{candidate.name}</CardTitle>
               {candidate.title && <CardDescription className="text-base">{candidate.title}</CardDescription>}
               
               {/* Application Status */}
@@ -411,28 +783,28 @@ Trân trọng,`;
               {/* Contact Info */}
               <div className="space-y-3">
                 {candidate.address && (
-                  <div className="flex items-center gap-3 text-sm">
-                    <MapPin className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  <div className="flex items-start gap-3 text-sm">
+                    <MapPin className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
                     <span>{candidate.address}</span>
                   </div>
                 )}
-                <div className="flex items-center gap-3 text-sm">
-                  <Mail className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                  <a href={`mailto:${candidate.email}`} className="text-primary hover:underline truncate">
+                <div className="flex items-start gap-3 text-sm">
+                  <Mail className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                  <a href={`mailto:${candidate.email}`} className="text-primary hover:underline break-all">
                     {candidate.email}
                   </a>
                 </div>
                 {candidate.phone && (
-                  <div className="flex items-center gap-3 text-sm">
-                    <Phone className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  <div className="flex items-start gap-3 text-sm">
+                    <Phone className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
                     <a href={`tel:${candidate.phone}`} className="hover:text-primary">
                       {candidate.phone}
                     </a>
                   </div>
                 )}
                 {selectedApplication.createdAt && (
-                  <div className="flex items-center gap-3 text-sm">
-                    <Calendar className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  <div className="flex items-start gap-3 text-sm">
+                    <Calendar className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
                     <span className="text-muted-foreground">
                       Ứng tuyển: {new Date(selectedApplication.createdAt).toLocaleDateString('vi-VN')}
                     </span>
@@ -447,25 +819,25 @@ Trân trọng,`;
                   <div className="space-y-2">
                     <h4 className="font-semibold text-sm">Liên kết</h4>
                     {candidate.website && (
-                      <div className="flex items-center gap-3 text-sm">
-                        <Globe className="h-4 w-4 text-muted-foreground" />
-                        <a href={candidate.website.startsWith('http') ? candidate.website : `https://${candidate.website}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline truncate">
+                      <div className="flex items-start gap-3 text-sm">
+                        <Globe className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                        <a href={candidate.website.startsWith('http') ? candidate.website : `https://${candidate.website}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">
                           Website
                         </a>
                       </div>
                     )}
                     {candidate.linkedin && (
-                      <div className="flex items-center gap-3 text-sm">
-                        <Linkedin className="h-4 w-4 text-muted-foreground" />
-                        <a href={candidate.linkedin.startsWith('http') ? candidate.linkedin : `https://${candidate.linkedin}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                      <div className="flex items-start gap-3 text-sm">
+                        <Linkedin className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                        <a href={candidate.linkedin.startsWith('http') ? candidate.linkedin : `https://${candidate.linkedin}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">
                           LinkedIn
                         </a>
                       </div>
                     )}
                     {candidate.github && (
-                      <div className="flex items-center gap-3 text-sm">
-                        <Github className="h-4 w-4 text-muted-foreground" />
-                        <a href={candidate.github.startsWith('http') ? candidate.github : `https://${candidate.github}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                      <div className="flex items-start gap-3 text-sm">
+                        <Github className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                        <a href={candidate.github.startsWith('http') ? candidate.github : `https://${candidate.github}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">
                           GitHub
                         </a>
                       </div>
@@ -478,34 +850,49 @@ Trân trọng,`;
 
               {/* Actions */}
               <div className="space-y-2">
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={handleContactCandidate} className="flex items-center gap-2">
-                    <Mail className="h-4 w-4" />
-                    Gửi email
+                <div className="grid grid-cols-4 gap-2">
+                  <Button 
+                    onClick={handleContactCandidate} 
+                    className="flex flex-col items-center justify-center h-16 sm:h-20"
+                    size="sm"
+                  >
+                    <Mail className="h-4 w-4 sm:h-5 sm:w-5" />
+                    <span className="text-xs sm:text-sm mt-1">Email</span>
                   </Button>
                   {selectedApplication.user.phone && (
-                    <Button variant="outline" asChild className="flex items-center gap-2">
+                    <Button 
+                      variant="outline" 
+                      asChild 
+                      className="flex flex-col items-center justify-center h-16 sm:h-20"
+                      size="sm"
+                    >
                       <a href={`tel:${selectedApplication.user.phone}`}>
-                        <Phone className="h-4 w-4" />
-                        Gọi điện
+                        <Phone className="h-4 w-4 sm:h-5 sm:w-5" />
+                        <span className="text-xs sm:text-sm mt-1">Gọi</span>
                       </a>
                     </Button>
                   )}
                   <Button 
                     variant="outline" 
                     onClick={() => setIsStatusDialogOpen(true)}
-                    className="flex items-center gap-2"
+                    className="flex flex-col items-center justify-center h-16 sm:h-20"
+                    size="sm"
                   >
-                    <MessageSquare className="h-4 w-4" />
-                    Gửi tin nhắn
+                    <MessageSquare className="h-4 w-4 sm:h-5 sm:w-5" />
+                    <span className="text-xs sm:text-sm mt-1">Tin nhắn</span>
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => setIsStatusDialogOpen(true)}
+                    className="flex flex-col items-center justify-center h-16 sm:h-20"
+                    size="sm"
+                  >
+                    <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5" />
+                    <span className="text-xs sm:text-sm mt-1">Trạng thái</span>
                   </Button>
                 </div>
-                <Button variant="default" className="w-full" onClick={() => setIsStatusDialogOpen(true)}>
-                  <CheckCircle2 className="h-4 w-4 mr-2" />
-                  Cập nhật trạng thái
-                </Button>
                 {selectedApplication.cv && (
-                  <Button variant="outline" className="w-full" asChild>
+                  <Button variant="outline" className="w-full" asChild size="sm">
                     <a href={selectedApplication.cv.filePath} target="_blank" rel="noopener noreferrer">
                       <Download className="h-4 w-4 mr-2" />
                       Tải CV
@@ -539,7 +926,7 @@ Trân trọng,`;
                     <CardTitle>Giới thiệu</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-muted-foreground leading-relaxed">{candidate.bio}</p>
+                    <p className="text-muted-foreground leading-relaxed break-words">{candidate.bio}</p>
                   </CardContent>
                 </Card>
               )}
@@ -554,7 +941,7 @@ Trân trọng,`;
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-sm text-muted-foreground whitespace-pre-wrap">{candidate.experience}</p>
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words">{candidate.experience}</p>
                     </CardContent>
                   </Card>
                 )}
@@ -568,7 +955,7 @@ Trân trọng,`;
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-sm text-muted-foreground whitespace-pre-wrap">{candidate.education}</p>
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words">{candidate.education}</p>
                     </CardContent>
                   </Card>
                 )}
@@ -582,7 +969,7 @@ Trân trọng,`;
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-sm text-muted-foreground">{candidate.expectedSalary}</p>
+                      <p className="text-sm text-muted-foreground break-words">{candidate.expectedSalary}</p>
                     </CardContent>
                   </Card>
                 )}
@@ -596,7 +983,7 @@ Trân trọng,`;
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-sm text-muted-foreground">{candidate.availableDate}</p>
+                      <p className="text-sm text-muted-foreground break-words">{candidate.availableDate}</p>
                     </CardContent>
                   </Card>
                 )}
@@ -613,7 +1000,7 @@ Trân trọng,`;
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     <div>
                       <span className="text-muted-foreground">Trạng thái:</span>
                       <div className="mt-1">
@@ -631,7 +1018,7 @@ Trân trọng,`;
                   {selectedApplication.coverNote && (
                     <div>
                       <h4 className="font-semibold mb-2">Thư xin việc</h4>
-                      <p className="text-sm text-muted-foreground whitespace-pre-wrap bg-muted p-4 rounded-lg">
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap bg-muted p-4 rounded-lg break-words">
                         {selectedApplication.coverNote}
                       </p>
                     </div>
@@ -640,7 +1027,7 @@ Trân trọng,`;
                   {selectedApplication.feedback && (
                     <div>
                       <h4 className="font-semibold mb-2">Phản hồi từ nhà tuyển dụng</h4>
-                      <p className="text-sm text-muted-foreground whitespace-pre-wrap bg-primary/5 p-4 rounded-lg border border-primary/20">
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap bg-primary/5 p-4 rounded-lg border border-primary/20 break-words">
                         {selectedApplication.feedback}
                       </p>
                     </div>
@@ -667,30 +1054,30 @@ Trân trọng,`;
                   <CardTitle>Kỹ năng</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {candidate.userSkills && candidate.userSkills.length > 0 ? (
+                  {candidate.skills && candidate.skills.length > 0 ? (
                     <div className="space-y-4">
-                      {candidate.userSkills.map((userSkill) => (
-                        <div key={userSkill.skill.id} className="flex items-center justify-between">
+                      {candidate.skills.map((skill) => (
+                        <div key={skill.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border rounded-lg">
                           <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">{userSkill.skill.name}</span>
-                              {userSkill.skill.category && (
-                                <Badge variant="outline" className="text-xs">{userSkill.skill.category}</Badge>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-medium">{skill.name}</span>
+                              {skill.category && (
+                                <Badge variant="outline" className="text-xs">{skill.category}</Badge>
                               )}
                             </div>
-                            {userSkill.yearsOfExperience && (
+                            {skill.yearsOfExperience && (
                               <p className="text-xs text-muted-foreground mt-1">
-                                {userSkill.yearsOfExperience} năm kinh nghiệm
+                                {skill.yearsOfExperience} năm kinh nghiệm
                               </p>
                             )}
                           </div>
-                          {userSkill.proficiency && (
+                          {skill.proficiency && (
                             <div className="flex items-center gap-1">
                               {[...Array(5)].map((_, i) => (
                                 <Star
                                   key={i}
                                   className={`h-4 w-4 ${
-                                    i < userSkill.proficiency!
+                                    i < skill.proficiency!
                                       ? 'fill-yellow-400 text-yellow-400'
                                       : 'text-gray-300'
                                   }`}

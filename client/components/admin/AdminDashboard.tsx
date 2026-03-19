@@ -11,7 +11,9 @@ import {
   Clock,
   CheckCircle,
   XCircle,
-  AlertCircle
+  AlertCircle,
+  ArrowUpRight,
+  ArrowDownRight
 } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +21,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { adminDashboardApi, adminUtils } from '@/lib/adminApi';
+import { StatCard } from './StatCard';
+import { QuickActionButton } from './QuickActionButton';
+import { DashboardWidget } from './DashboardWidget';
 
 interface DashboardStats {
   totalUsers: number;
@@ -142,137 +147,111 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t('admin.dashboard.title')}</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 bg-clip-text text-transparent">
+            {t('admin.dashboard.title')}
+          </h1>
+          <p className="text-muted-foreground text-sm sm:text-base mt-2">
             {t('admin.dashboard.subtitle')}
           </p>
         </div>
-        <Button onClick={fetchDashboardData} variant="outline">
-          <TrendingUp className="h-4 w-4 mr-2" />
+        <Button 
+          onClick={fetchDashboardData} 
+          variant="outline" 
+          className="w-full sm:w-auto group hover:shadow-md transition-all duration-300"
+        >
+          <TrendingUp className="h-4 w-4 mr-2 group-hover:rotate-12 transition-transform" />
           {t('admin.dashboard.refresh')}
         </Button>
       </div>
 
       {/* Stats Grid */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {statCards.map((stat, index) => (
-          <motion.div
+          <StatCard
             key={stat.title}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-          >
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
-                  {stat.title}
-                </CardTitle>
-                <div className={`p-2 rounded-full ${stat.bgColor}`}>
-                  <stat.icon className={`h-4 w-4 ${stat.color}`} />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stat.value.toLocaleString()}</div>
-                <p className={`text-xs ${
-                  stat.changeType === 'positive' ? 'text-green-600' : 'text-red-600'
-                }`}>
-                  {stat.change} from last month
-                </p>
-              </CardContent>
-            </Card>
-          </motion.div>
+            title={stat.title}
+            value={stat.value}
+            icon={stat.icon}
+            color={stat.color}
+            bgColor={stat.bgColor}
+            change={stat.change}
+            changeType={stat.changeType}
+            index={index}
+          />
         ))}
       </div>
 
       {/* Recent Activity */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6">
         {/* Recent Users */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+        <DashboardWidget 
+          title={t('admin.dashboard.recent_users')} 
+          index={3}
         >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5" />
-                {t('admin.dashboard.recent_users')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {recentData?.users?.slice(0, 5).map((user) => (
-                  <div key={user.id} className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-8 w-8">
-                        <AvatarImage src={user.avatarUrl} alt={user.name} />
-                        <AvatarFallback>{user.name.charAt(0).toUpperCase()}</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="text-sm font-medium">{user.name}</p>
-                        <p className="text-xs text-muted-foreground">{user.email}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge className={adminUtils.getRoleColor(user.role)}>
-                        {user.role}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {adminUtils.formatDate(user.createdAt)}
-                      </span>
-                    </div>
+          <div className="space-y-4">
+            {recentData?.users?.slice(0, 5).map((user) => (
+              <div key={user.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-accent transition-colors">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Avatar className="h-10 w-10 flex-shrink-0 ring-2 ring-primary/20">
+                    <AvatarImage src={user.avatarUrl} alt={user.name} />
+                    <AvatarFallback className="bg-gradient-to-br from-indigo-500 to-purple-600 text-white">
+                      {user.name.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium truncate">{user.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                   </div>
-                ))}
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <Badge className={`text-xs ${adminUtils.getRoleColor(user.role)}`}>
+                    {user.role}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground hidden sm:inline">
+                    {adminUtils.formatDate(user.createdAt)}
+                  </span>
+                </div>
               </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+            ))}
+          </div>
+        </DashboardWidget>
 
         {/* Recent Jobs */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
+        <DashboardWidget 
+          title={t('admin.dashboard.recent_jobs')} 
+          index={4}
         >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Briefcase className="h-5 w-5" />
-                {t('admin.dashboard.recent_jobs')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {recentData?.jobs?.slice(0, 5).map((job) => (
-                  <div key={job.id} className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-8 w-8">
-                        <AvatarImage src={job.company?.logoUrl} alt={job.company?.name} />
-                        <AvatarFallback>{job.company?.name?.charAt(0).toUpperCase() || 'C'}</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="text-sm font-medium">{job.title}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {job.company?.name} • {job.location}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge className={adminUtils.getStatusColor(job.isActive ? 'ACTIVE' : 'INACTIVE')}>
-                        {job.isActive ? 'Active' : 'Inactive'}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {adminUtils.formatDate(job.createdAt)}
-                      </span>
-                    </div>
+          <div className="space-y-4">
+            {recentData?.jobs?.slice(0, 5).map((job) => (
+              <div key={job.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-accent transition-colors">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Avatar className="h-10 w-10 flex-shrink-0 ring-2 ring-primary/20">
+                    <AvatarImage src={job.company?.logoUrl} alt={job.company?.name} />
+                    <AvatarFallback className="bg-gradient-to-br from-indigo-500 to-purple-600 text-white">
+                      {job.company?.name?.charAt(0).toUpperCase() || 'C'}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium truncate">{job.title}</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {job.company?.name} • {job.location}
+                    </p>
                   </div>
-                ))}
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <Badge className={`text-xs ${adminUtils.getStatusColor(job.isActive ? 'ACTIVE' : 'INACTIVE')}`}>
+                    {job.isActive ? 'Active' : 'Inactive'}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground hidden sm:inline">
+                    {adminUtils.formatDate(job.createdAt)}
+                  </span>
+                </div>
               </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+            ))}
+          </div>
+        </DashboardWidget>
       </div>
 
       {/* Quick Actions */}
@@ -281,28 +260,32 @@ export default function AdminDashboard() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5 }}
       >
-        <Card>
+        <Card className="shadow-sm hover:shadow-md transition-shadow duration-300 border-0 bg-gradient-to-br from-card to-secondary/5">
           <CardHeader>
             <CardTitle>{t('admin.dashboard.quick_actions')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-4 md:grid-cols-4">
-              <Button variant="outline" className="h-20 flex flex-col gap-2">
-                <Users className="h-6 w-6" />
-                <span>{t('admin.dashboard.actions.manage_users')}</span>
-              </Button>
-              <Button variant="outline" className="h-20 flex flex-col gap-2">
-                <Briefcase className="h-6 w-6" />
-                <span>{t('admin.dashboard.actions.manage_jobs')}</span>
-              </Button>
-              <Button variant="outline" className="h-20 flex flex-col gap-2">
-                <Building2 className="h-6 w-6" />
-                <span>{t('admin.dashboard.actions.manage_companies')}</span>
-              </Button>
-              <Button variant="outline" className="h-20 flex flex-col gap-2">
-                <FileText className="h-6 w-6" />
-                <span>{t('admin.dashboard.actions.review_applications')}</span>
-              </Button>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <QuickActionButton 
+                icon={Users} 
+                label={t('admin.dashboard.actions.manage_users')} 
+                onClick={() => navigate('/admin/users')} 
+              />
+              <QuickActionButton 
+                icon={Briefcase} 
+                label={t('admin.dashboard.actions.manage_jobs')} 
+                onClick={() => navigate('/admin/jobs')} 
+              />
+              <QuickActionButton 
+                icon={Building2} 
+                label={t('admin.dashboard.actions.manage_companies')} 
+                onClick={() => navigate('/admin/companies')} 
+              />
+              <QuickActionButton 
+                icon={FileText} 
+                label={t('admin.dashboard.actions.review_applications')} 
+                onClick={() => navigate('/admin/applications')} 
+              />
             </div>
           </CardContent>
         </Card>

@@ -22,6 +22,48 @@ const resources = {
   en: {
     translation: {
       "brand.name": "KC JOBS",
+      "blog": {
+        "title": "Blog & News",
+        "subtitle": "Stay updated with the latest news, events, and insights",
+        "search": {
+          "title": "Search Blog Posts",
+          "placeholder": "Search by title, content, or tags...",
+          "button": "Search"
+        },
+        "categories": "Categories",
+        "allCategories": "All Categories",
+        "readMore": "Read More",
+        "noPosts": "No blog posts found",
+        "noPostsDescription": "Check back later for new content.",
+        "retry": "Try Again",
+        "backToBlog": "Back to Blog",
+        "bookmark": "Bookmark",
+        "share": "Share",
+        "loadError": "Failed to load blogs",
+        "badges": {
+          "technology": "Latest Technology",
+          "career": "Career Opportunities",
+          "events": "Unique Events"
+        },
+        "pagination": {
+          "previous": "Previous",
+          "next": "Next"
+        },
+        "detail": {
+          "notFound": "Blog post not found",
+          "share": "Share",
+          "copied": "Link copied to clipboard",
+          "shareError": "Failed to share link",
+          "author": "Author",
+          "minRead": "min read",
+          "tags": "Tags",
+          "bookmarked": "Bookmarked",
+          "bookmark": "Bookmark",
+          "liked": "Liked",
+          "like": "Like",
+          "loadError": "Failed to load blog post"
+        }
+      },
       "admin": {
         "sidebar": {
           "dashboard": "Dashboard",
@@ -105,6 +147,85 @@ const resources = {
             "message": "Message"
           }
         },
+        "blogs": {
+          "title": "Blog Management",
+          "subtitle": "Manage blog posts and articles",
+          "addNew": "Add New Post",
+          "loading": "Loading blogs...",
+          "noBlogs": "No blog posts found",
+          "noBlogsDescription": "Get started by creating a new blog post.",
+          "search": {
+            "title": "Search Blogs",
+            "placeholder": "Search blogs by title or content...",
+            "button": "Search"
+          },
+          "filters": {
+            "statusPlaceholder": "All Status",
+            "allStatus": "All Status",
+            "published": "Published",
+            "draft": "Draft"
+          },
+          "actions": {
+            "edit": "Edit",
+            "delete": "Delete",
+            "publish": "Publish",
+            "unpublish": "Unpublish",
+            "deleteConfirm": "Are you sure you want to delete this blog post?"
+          },
+          "pagination": {
+            "previous": "Previous",
+            "next": "Next",
+            "pageInfo": "Page {{current}} of {{total}}"
+          },
+          "listTitle": "Blog Posts ({{count}})",
+          "error": {
+            "retry": "Try Again"
+          },
+          "table": {
+            "image": "Image",
+            "title": "Title",
+            "author": "Author",
+            "status": "Status",
+            "category": "Category",
+            "date": "Date",
+            "actions": "Actions"
+          },
+          "edit": {
+            "title": "Edit Blog Post",
+            "subtitle": "Update blog post content and settings",
+            "back": "Back to Blogs",
+            "editMode": "Edit Mode",
+            "preview": "Preview",
+            "basicInfo": "Basic Information",
+            "basicInfoDesc": "Enter the basic information for your blog post",
+            "titleLabel": "Title",
+            "titlePlaceholder": "Enter blog post title",
+            "excerptLabel": "Excerpt",
+            "excerptPlaceholder": "Enter a short excerpt for your blog post",
+            "excerptDesc": "A brief summary of your blog post (optional)",
+            "categoryLabel": "Category",
+            "categoryPlaceholder": "Enter category",
+            "statusLabel": "Status",
+            "statusPlaceholder": "Select status",
+            "statusDraft": "Draft",
+            "statusPublished": "Published",
+            "content": "Content",
+            "contentDesc": "Write your blog post content",
+            "contentLabel": "Content",
+            "contentPlaceholder": "Write your blog post content here...",
+            "imageLabel": "Featured Image",
+            "imageDesc": "Upload a featured image for your blog post (max 5MB)",
+            "uploading": "Uploading...",
+            "cancel": "Cancel",
+            "save": "Save Changes",
+            "saving": "Saving..."
+          },
+          "create": {
+            "title": "Create New Blog Post",
+            "subtitle": "Create a new blog post",
+            "save": "Create Post"
+          }
+        },
         "users": {
           "title": "User Management",
           "subtitle": "Manage users, roles and permissions",
@@ -140,6 +261,29 @@ const resources = {
           "error": {
             "title": "Error Loading Users",
             "retry": "Try Again"
+          },
+          "create": {
+            "title": "Create New User",
+            "form_title": "User Information",
+            "back": "Back to Users",
+            "cancel": "Cancel",
+            "submit": "Create User",
+            "creating": "Creating...",
+            "success": "User created successfully!"
+          },
+          "fields": {
+            "name": "Full Name",
+            "name_placeholder": "Enter full name",
+            "email": "Email",
+            "email_placeholder": "Enter email address",
+            "role": "Role",
+            "role_placeholder": "Select role",
+            "phone": "Phone Number",
+            "phone_placeholder": "Enter phone number",
+            "address": "Address",
+            "address_placeholder": "Enter address",
+            "bio": "Bio",
+            "bio_placeholder": "Enter bio"
           }
         },
         "jobs": {
@@ -188,6 +332,43 @@ const resources = {
           "error": {
             "title": "Error Loading Jobs",
             "retry": "Try Again"
+          },
+          "create": {
+            "title": "Create New Job",
+            "form_title": "Job Details",
+            "back": "Back to Jobs",
+            "cancel": "Cancel",
+            "submit": "Create Job",
+            "creating": "Creating...",
+            "success": "Job created successfully!"
+          },
+          "fields": {
+            "title": "Job Title",
+            "title_placeholder": "Enter job title",
+            "company": "Company",
+            "company_placeholder": "Select company",
+            "description": "Description",
+            "description_placeholder": "Enter job description",
+            "location": "Location",
+            "location_placeholder": "Enter job location",
+            "type": "Job Type",
+            "type_placeholder": "Select job type",
+            "experience": "Experience Level",
+            "experience_placeholder": "Select experience level",
+            "salary_min": "Minimum Salary",
+            "salary_min_placeholder": "Enter minimum salary",
+            "salary_max": "Maximum Salary",
+            "salary_max_placeholder": "Enter maximum salary",
+            "status": "Status",
+            "status_placeholder": "Select status"
+          },
+          "experience": {
+            "entry": "Entry Level",
+            "junior": "Junior",
+            "mid": "Mid Level",
+            "senior": "Senior",
+            "lead": "Team Lead",
+            "executive": "Executive"
           }
         },
         "companies": {
@@ -218,6 +399,15 @@ const resources = {
           "error": {
             "title": "Error Loading Companies",
             "retry": "Try Again"
+          },
+          "create": {
+            "title": "Create New Company",
+            "form_title": "Company Information",
+            "back": "Back to Companies",
+            "cancel": "Cancel",
+            "submit": "Create Company",
+            "creating": "Creating...",
+            "success": "Company created successfully!"
           }
         },
         "applications": {
@@ -337,6 +527,7 @@ const resources = {
       "nav.jobs": "Find Jobs",
       "nav.employers": "For Employers",
       "nav.courses": "Courses",
+      "nav.blog": "Blog",
       "nav.companies": "Companies",
       "nav.candidates": "Candidates",
       "nav.about": "About",
@@ -427,10 +618,140 @@ const resources = {
       "auth.create": "Create account",
       "jobs.title": "Find Jobs",
       "jobs.search_placeholder": "Search by title, skills...",
+      "jobs.location_placeholder": "Location",
+      "jobs.loading": "Loading...",
+      "jobs.job_type": "Job Type",
+      "jobs.job_type.all": "All",
+      "jobs.job_type.full_time": "Full time",
+      "jobs.job_type.full_time_short": "Full Time",
+      "jobs.job_type.part_time": "Part time",
+      "jobs.job_type.part_time_short": "Part Time",
+      "jobs.job_type.internship": "Internship",
+      "jobs.job_type.internship_short": "Intern",
+      "jobs.job_type.remote": "Remote",
+      "jobs.job_type.remote_short": "Remote",
+      "jobs.advanced_filter": "Advanced Filters",
+      "jobs.advanced_filter_desc": "Customize your search with detailed filters",
+      "jobs.filter": {
+        "salary": "Salary",
+        "experience": "Experience",
+        "reset": "Reset",
+        "apply": "Apply",
+        "salary_ranges": {
+          "under_15m": "Under 15M",
+          "15m_25m": "15M - 25M",
+          "25m_40m": "25M - 40M",
+          "above_40m": "Above 40M"
+        },
+        "experience_levels": {
+          "fresh": "Fresh",
+          "1_3_years": "1-3 years",
+          "3_5_years": "3-5 years",
+          "5_plus_years": "5+ years"
+        }
+      },
+      "jobs.view_detail": "View detail",
+      "jobs.retry": "Try again",
+      "jobs.no_results": "No jobs found",
+      "jobs.try_different": "Try searching with different keywords or adjust filters",
+      "jobs.clear_filters": "Clear filters",
+      "jobs.unsave_job": "Unsave job",
+      "jobs.save_job": "Save job",
+      "jobs.share": "Share",
+      "job_detail": {
+        "loading": "Loading...",
+        "back_to_list": "Back to list",
+        "job_not_found": "Job not found",
+        "view_job_list": "View job list",
+        "link_copied": "Job link copied!",
+        "share": "Share",
+        "job_type_label": "Job type",
+        "experience_label": "Experience",
+        "no_experience_required": "No experience required",
+        "salary_label": "Salary",
+        "negotiable": "Negotiable",
+        "from": "From",
+        "to": "To",
+        "deadline_label": "Deadline",
+        "no_deadline": "No deadline",
+        "required_skills": "Required skills",
+        "industry": "Industry",
+        "job_description": "Job description",
+        "about_company": "About company",
+        "applied": "Applied",
+        "apply_now": "Apply now",
+        "apply_title": "Apply: {{title}}",
+        "apply_description": "Please select your CV and enter a cover letter (optional)",
+        "select_cv": "Select CV",
+        "no_cv": "No CV yet?",
+        "upload_new_cv": "Upload new CV",
+        "cover_letter": "Cover letter (optional)",
+        "cover_letter_placeholder": "Introduce yourself, your experience and why you're suitable for this position...",
+        "characters": "characters",
+        "cancel": "Cancel",
+        "file_description": "Select your CV file (PDF, DOC, DOCX - Max 5MB)",
+        "sending": "Sending...",
+        "submit_application": "Submit application",
+        "posted_date": "Posted on: {{date}}",
+        "file_too_large": "File too large! Please select a file smaller than 5MB",
+        "uploading": "Uploading...",
+        "click_to_select": "Click to select file",
+        "drag_drop": "or drag and drop file here",
+        "login_to_apply": "Please log in to apply!",
+        "upload_cv_to_apply": "Please upload CV before applying!",
+        "select_cv_to_apply": "Please select CV!",
+        "apply_success": "✅ Application successful! Good luck!",
+        "error_prefix": "❌",
+        "generic_error": "An error occurred. Please try again!",
+        "cv_upload_success": "✅ CV uploaded successfully!",
+        "cv_upload_failed": "❌ Upload failed. Please try again!"
+      },
       "companies.title": "Top Companies",
       "companies.search_placeholder": "Search companies by name, industry...",
       "companies.search": "Search",
       "companies.no_results": "No matching companies found",
+      "companies.loading_error": "Unable to load company list",
+      "companies.retry": "Try again",
+      "companies.search_label": "Search companies",
+      "companies.not_updated": "Not updated",
+      "companies.no_description": "No description",
+      "companies.jobs_count": "{{count}} positions available",
+      "companies.founded": "Founded",
+      "companies.view_details": "View details",
+      "company_detail": {
+        "loading": "Loading...",
+        "back_to_list": "Back to list",
+        "company_not_found": "Company not found",
+        "view_company_list": "View company list",
+        "industry_not_updated": "Industry not updated",
+        "founded": "Founded",
+        "size": "Size",
+        "contact_info": "Contact Information",
+        "company_introduction": "Company Introduction",
+        "overview": "Overview",
+        "jobs": "Jobs",
+        "statistics": "Statistics",
+        "job_positions": "Job Positions",
+        "view_all": "View all",
+        "no_job_positions": "This company currently has no job positions",
+        "view_detail": "View detail",
+        "deadline": "Deadline",
+        "posted_date": "Posted date",
+        "load_company_error": "Unable to load company information",
+        "remove_favorite_success": "Removed company from favorites",
+        "add_favorite_success": "Added company to favorites",
+        "view_company_info": "View company information",
+        "on_connectjobs": "on ConnectJobs",
+        "if_browser_not_support_share": "Fallback if browser does not support share",
+        "copy_link_success": "Copied link to clipboard",
+        "job_statistics": "Job Statistics",
+        "latest_job": "Latest Job",
+        "popular_job_type": "Popular Job Type",
+        "undefined": "Undefined",
+        "average_salary": "Average Salary",
+        "not_updated": "Not updated",
+        "no_statistics_data": "No statistics data available"
+      },
       "courses.title": "Skill Enhancement Courses",
       "courses.search_placeholder": "Search courses by name, instructor, topic...",
       "courses.search": "Search",
@@ -470,18 +791,87 @@ const resources = {
       "cta.title": "Ready to elevate your hiring or career?",
       "cta.subtitle": "Create a profile, upload your CV and get tailored suggestions today.",
       "candidates.title": "Talented Candidates",
+      "candidates.subtitle": "Find and connect with talented candidates",
       "candidates.search_placeholder": "Search candidates by name, position, skills...",
-      "candidates.search": "Search",
-      "candidates.no_results": "No matching candidates found",
+      "candidates.detail.back": "Back",
+      "candidates.detail.no_applications": "No applications found",
+      "candidates.detail.no_applications_message": "This candidate has not applied for any positions yet",
+      "candidates.detail.select_application": "Select application",
+      "candidates.detail.applications_count": "This candidate has applied for {{count}} positions",
+      "candidates.detail.no_application_selected": "No application selected",
+      "candidates.detail.no_application_message": "This candidate has not applied for any positions",
+      "candidates.detail.application_info": "Application Information",
+      "candidates.detail.position": "Position",
+      "candidates.detail.company": "Company",
+      "candidates.detail.status": "Status",
+      "candidates.detail.applied_date": "Applied date",
+      "candidates.detail.cover_letter": "Cover letter",
+      "candidates.detail.employer_feedback": "Employer feedback",
+      "candidates.detail.view_cv": "View CV: {{fileName}}",
+      "candidates.detail.update_status": "Update status",
+      "candidates.detail.send_message": "Send message",
+      "candidates.detail.download_cv": "Download CV",
+      "candidates.detail.email": "Email",
+      "candidates.detail.call": "Call",
+      "candidates.detail.message": "Message",
+      "candidates.detail.links": "Links",
+      "candidates.detail.overview": "Overview",
+      "candidates.detail.application": "Application",
+      "candidates.detail.skills": "Skills",
+      "candidates.detail.years_experience": "{{years}} years experience",
+      "candidates.detail.no_skills": "Candidate has not updated skills",
+      "candidates.detail.biography": "Biography",
+      "candidates.detail.experience": "Experience",
+      "candidates.detail.education": "Education",
+      "candidates.detail.expected_salary": "Expected salary",
+      "candidates.detail.available_date": "Available date",
+      "candidates.detail.status_update.title": "Update application status",
+      "candidates.detail.status_update.description": "Change the application status of {candidateName}",
+      "candidates.detail.status_label": "Status",
+      "candidates.detail.status.pending": "Pending",
+      "candidates.detail.status.reviewing": "Reviewing",
+      "candidates.detail.status.interview": "Interview",
+      "candidates.detail.status.offer": "Accepted",
+      "candidates.detail.status.rejected": "Rejected",
+      "candidates.detail.feedback_label": "Feedback (optional)",
+      "candidates.detail.feedback_placeholder": "Enter feedback for candidate...",
+      "candidates.detail.cancel": "Cancel",
+      "candidates.detail.sending": "Sending...",
+      "candidates.detail.send_message_button": "Send message",
+      "candidates.sort_latest": "Latest",
+      "candidates.sort_rating": "High Rating",
       "candidates.advanced_filter": "Advanced Filters",
+      "candidates.advanced_filters": "Advanced Filters",
+      "candidates.filter_description": "Find candidates that match your requirements",
+      "candidates.reset": "Reset",
+      "candidates.apply": "Apply",
+      "candidates.no_results": "No matching candidates found",
       "candidates.try_different": "Try searching with different keywords or adjusting filters",
-      "candidates.clear_filters": "Clear filters",
+      "candidates.contact": "Contact",
+      "candidates.contact_tooltip": "Send message to candidate",
+      "candidates.save_tooltip": "Save profile",
+      "candidates.view_profile": "View profile",
+      "candidates.search": "Search",
       "footer.rights": "© 2024 KC JOBS. All rights reserved.",
       "footer.product": "Product",
       "footer.company": "Company",
       "footer.search_jobs": "Search jobs",
       "footer.for_employers": "For employers",
       "footer.courses": "Courses",
+      "footer.blog": "Blog",
+      "courses": {
+        "title": "Skill Enhancement Courses",
+        "search_placeholder": "Search courses by name, instructor, topic...",
+        "students": "students",
+        "no_results": "No matching courses found",
+        "special_title": "Discover New Knowledge",
+        "support": "Support",
+        "satisfied": "Satisfied",
+        "new_course": "New Course",
+        "featured_course": "Featured Course",
+        "special_courses": "Special Courses",
+        "view_all": "View Course Details"
+      },
       "footer.about": "About",
       "footer.careers": "Careers",
       "footer.contact": "Contact",
@@ -518,6 +908,31 @@ const resources = {
           "candidates_count": "{{count}} candidates"
         }
       },
+      "guest": {
+        "welcome": "Welcome to KC JOBS!",
+        "description": "You are browsing as a guest. Explore job opportunities, companies and courses.",
+        "browse_jobs": "Browse Jobs",
+        "explore_companies": "Explore Companies",
+        "view_courses": "View Courses",
+        "total_jobs": "Total Jobs",
+        "total_companies": "Companies",
+        "total_courses": "Courses",
+        "available": "Available now",
+        "hiring": "Hiring now",
+        "available_now": "Ready to learn",
+        "mode_title": "Guest Mode",
+        "limitations_description": "You can view content but cannot perform the following actions:",
+        "cannot_apply": "Cannot apply for jobs",
+        "cannot_post": "Cannot post job listings",
+        "cannot_message": "Cannot send messages",
+        "cannot_save": "Cannot save jobs",
+        "signup_cta": "Sign Up Now",
+        "login_cta": "Log In Now",
+        "featured_jobs": "Featured Jobs",
+        "latest_jobs": "Latest jobs",
+        "view_all": "View All",
+        "login_to_see": "Log in to see details"
+      },
       "job": {
         "type": {
           "full_time": "Full time"
@@ -540,7 +955,41 @@ const resources = {
         },
         "instructor": {
           "default": "Nguyễn Văn A"
-        }
+        },
+        "reviews": "reviews",
+        "instructor_tab": "Instructor",
+        "what_youll_learn": "What you'll learn",
+        "requirements": "Requirements",
+        "content": "Content",
+        "overview": "Overview",
+        "buy_now": "Buy Now",
+        "favorite": "Favorite",
+        "share": "Share",
+        "includes": "Course includes:",
+        "videos": "lecture videos",
+        "exercises": "practice exercises",
+        "downloadable_materials": "Downloadable materials",
+        "completion_certificate": "Completion certificate",
+        "discount_ends": "Discount ends in 2 days!",
+        "added_to_favorites": "Added to favorites",
+        "removed_from_favorites": "Removed from favorites",
+        "link_copied": "Link copied!",
+        "share_error": "Unable to share course",
+        "review_submitted": "Your review has been submitted successfully!",
+        "related_courses": "Related Courses",
+        "leave_your_review": "Leave your review",
+        "full_name": "Full name",
+        "email": "Email",
+        "phone": "Phone number",
+        "review": "Review",
+        "share_experience": "Share your experience about the course",
+        "submit_review": "Submit review",
+        "playing": "Playing",
+        "reviews_from_students": "Reviews from students",
+        "stars": "stars",
+        "full_name_placeholder": "Enter full name",
+        "email_placeholder": "Enter email",
+        "phone_placeholder": "Enter phone number"
       },
       "contact": {
         "title": "Contact Us",
@@ -552,7 +1001,7 @@ const resources = {
         "email": "Email",
         "phone": "Phone",
         "address": "Address",
-        "address.value": "123 ABC Street, XYZ District, HCMC",
+        "address.value": "283 Le Dai Hanh Street, Phu Nhuan District, HCMC",
         "hours": "Working Hours",
         "hours.weekdays": "Monday - Friday",
         "hours.saturday": "Saturday",
@@ -585,22 +1034,286 @@ const resources = {
           "description": "Unable to send message. Please try again later."
         }
       },
+      "home": {
+        "stats": {
+          "users": "Users",
+          "jobs": "Jobs",
+          "applications": "Applications",
+          "success_rate": "Success Rate"
+        },
+        "hero": {
+          "title": "Find your dream job",
+          "subtitle": "We help you search and apply for jobs that match your skills and interests",
+          "it_jobs": "IT Jobs",
+          "courses": "Courses",
+          "companies": "Companies"
+        },
+        "charts": {
+          "title": "Job Market Statistics",
+          "subtitle": "Real data on recruitment demand and industry trends",
+          "it_fields": "Jobs by IT Field",
+          "it_fields_desc": "Number of jobs available by IT fields",
+          "locations": "Jobs by Location",
+          "locations_desc": "Number of jobs available in major cities"
+        },
+        "provinces": {
+          "title": "Find jobs by province/city",
+          "subtitle": "Explore job opportunities in provinces and cities across the country",
+          "upload_error": "File size must not exceed 2MB!",
+          "upload_success": "Image for {{location}} has been updated!",
+          "remove_success": "Image for {{location}} has been removed!",
+          "locations_list": {
+            "hn": "Hanoi",
+            "hcm": "Ho Chi Minh City",
+            "dn": "Da Nang",
+            "hp": "Hai Phong",
+            "ct": "Can Tho",
+            "bd": "Binh Duong",
+            "dni": "Dong Nai",
+            "kh": "Khanh Hoa",
+            "vt": "Ba Ria - Vung Tau",
+            "hy": "Hung Yen"
+          }
+        },
+        "process": {
+          "title": "Get Started in 4 Simple Steps",
+          "subtitle": "A quick and easy process to find your dream job",
+          "steps": {
+            "search": "Search",
+            "search_desc": "Enter job search keywords",
+            "detail": "View Details",
+            "detail_desc": "View detailed job information",
+            "apply": "Apply",
+            "apply_desc": "Submit your application",
+            "hire": "Get Hired",
+            "hire_desc": "Receive job information"
+          }
+        },
+        "categories": {
+          "title": "Information Technology Fields",
+          "subtitle": "Choose an IT field that matches your skills and interests",
+          "frontend": {
+            "title": "Frontend",
+            "desc": "User interface development"
+          },
+          "backend": {
+            "title": "Backend",
+            "desc": "Server development"
+          },
+          "mobile": {
+            "title": "Mobile",
+            "desc": "Mobile application development"
+          },
+          "data_science": {
+            "title": "Data Science",
+            "desc": "Data analysis"
+          },
+          "devops": {
+            "title": "DevOps",
+            "desc": "Deployment management"
+          },
+          "cyber_security": {
+            "title": "Cyber Security",
+            "desc": "Network security"
+          },
+          "cloud_computing": {
+            "title": "Cloud Computing",
+            "desc": "Cloud computing"
+          },
+          "cloud_services": {
+            "title": "Cloud Services",
+            "desc": "Cloud services"
+          }
+        },
+        "testimonials": {
+          "title": "User Reviews",
+          "subtitle": "Praise from those who have used our services",
+          "john_doe": {
+            "quote": "I'm very satisfied with your job search service. The search process was quick and easy, and I found my dream job very fast.",
+            "name": "John Doe",
+            "role": "Frontend Developer"
+          },
+          "jane_smith": {
+            "quote": "Your service is excellent, I found many job opportunities that match my skills. Thank you!",
+            "name": "Jane Smith",
+            "role": "Backend Developer"
+          },
+          "jack_wilson": {
+            "quote": "I'm very satisfied with your service. The application process was easy and I received many interview invitations.",
+            "name": "Jack Wilson",
+            "role": "Mobile Developer"
+          }
+        },
+        "features": {
+          "title": "Key Features",
+          "subtitle": "Features that help you search and apply for jobs easily and effectively",
+          "advanced_search": {
+            "title": "Advanced Search",
+            "desc": "Search for jobs by various criteria"
+          },
+          "job_filtering": {
+            "title": "Job Filtering",
+            "desc": "Filter jobs by specific criteria"
+          },
+          "online_apply": {
+            "title": "Online Application",
+            "desc": "Easily submit online applications"
+          },
+          "track_applications": {
+            "title": "Track Applications",
+            "desc": "Track your application status"
+          },
+          "update_info": {
+            "title": "Update Information",
+            "desc": "Update your personal information and skills"
+          },
+          "manage_profile": {
+            "title": "Manage Profile",
+            "desc": "Manage and update your application profile"
+          },
+          "upload_resume": {
+            "title": "Upload Resume",
+            "desc": "Upload your resume and related documents"
+          },
+          "job_recommendations": {
+            "title": "Job Recommendations",
+            "desc": "Receive job recommendations that match your skills"
+          }
+        },
+        "cta": {
+          "title": "Ready to start your dream career?",
+          "subtitle": "Join thousands of users who have found suitable jobs",
+          "free_account": "Create Free Account",
+          "explore_jobs": "Explore Jobs",
+          "chat_community": "Community Chat"
+        }
+      },
+      "about": {
+        "title": "Best Recruitment KC JOBS",
+        "mission_vision": "Mission & Vision",
+        "mission": "Mission",
+        "vision": "Vision",
+        "mission_text": "Connect IT talent with great job opportunities, promoting the development of the IT industry in Vietnam.",
+        "vision_text": "Become the leading IT recruitment platform in Vietnam, where talent and opportunities meet effectively and sustainably.",
+        "features": "Key Features",
+        "values": "Core Values",
+        "technologies": "Technologies Used",
+        "cta": "Get Started Today",
+        "cta_text": "Join the Connect Jobs community and discover amazing job opportunities for you",
+        "cta_find_jobs": "Find Jobs",
+        "cta_post_jobs": "Post a Job",
+        "features_list": {
+          "technology": {
+            "title": "Advanced Technology",
+            "description": "Using the most modern technologies to create an amazing user experience"
+          },
+          "community": {
+            "title": "Community Connection",
+            "description": "Effectively and quickly connecting employers and candidates"
+          },
+          "future": {
+            "title": "Future Orientation",
+            "description": "Support career development and find suitable job opportunities"
+          },
+          "speed": {
+            "title": "Outstanding Speed",
+            "description": "The system is optimized to deliver the highest performance"
+          }
+        },
+        "values_list": {
+          "dedication": {
+            "title": "Dedication",
+            "description": "Always put user needs first"
+          },
+          "professionalism": {
+            "title": "Professionalism",
+            "description": "Commitment to the highest quality of service"
+          },
+          "innovation": {
+            "title": "Innovation",
+            "description": "Continuously improving and developing"
+          },
+          "collaboration": {
+            "title": "Collaboration",
+            "description": "Building sustainable relationships with customers"
+          }
+        },
+        "technologies.description": "Modern technologies we use to build the platform",
+        "cta.title": "Get Started Today",
+        "cta.description": "Join the KC JOBS community and discover amazing job opportunities",
+        "hero.subtitle": "The leading recruitment platform for IT professionals",
+        "mission.description": "Our mission is to connect talented IT professionals with the best job opportunities.",
+        "vision.description": "Our vision is to become the leading IT recruitment platform in Vietnam.",
+        "features.description": "Key features that help you find jobs effectively",
+        "values.description": "Core values that guide all our activities",
+        "market.title": "IT Job Market",
+        "market.description": "Statistics and trends in the IT job market",
+        "modal.title": "Enter Image URL",
+        "modal.description": "Enter the URL to the image for {{jobTitle}}",
+        "modal.cancel": "Cancel",
+        "modal.save": "Save",
+        "upload.computer": "Upload from computer",
+        "upload.url": "Enter image URL"
+      },
 
     },
   },
   vi: {
     translation: {
       "brand.name": "KC JOBS",
+      "blog": {
+        "title": "Blog & Tin Tức",
+        "subtitle": "Cập nhật tin tức, sự kiện và thông tin mới nhất",
+        "search": {
+          "title": "Tìm kiếm bài viết",
+          "placeholder": "Tìm theo tiêu đề, nội dung hoặc thẻ...",
+          "button": "Tìm kiếm"
+        },
+        "categories": "Danh mục",
+        "allCategories": "Tất cả danh mục",
+        "readMore": "Đọc thêm",
+        "noPosts": "Không tìm thấy bài viết nào",
+        "noPostsDescription": "Hãy quay lại sau để xem nội dung mới.",
+        "retry": "Thử lại",
+        "backToBlog": "Quay lại Blog",
+        "bookmark": "Lưu",
+        "share": "Chia sẻ",
+        "loadError": "Không thể tải bài viết blog",
+        "badges": {
+          "technology": "Công nghệ mới nhất",
+          "career": "Cơ hội nghề nghiệp",
+          "events": "Sự kiện độc đáo"
+        },
+        "pagination": {
+          "previous": "Trước",
+          "next": "Sau"
+        },
+        "detail": {
+          "notFound": "Không tìm thấy bài viết",
+          "share": "Chia sẻ",
+          "copied": "Đã sao chép liên kết",
+          "shareError": "Không thể chia sẻ liên kết",
+          "author": "Tác giả",
+          "minRead": "phút đọc",
+          "tags": "Thẻ",
+          "bookmarked": "Đã lưu",
+          "bookmark": "Lưu",
+          "liked": "Đã thích",
+          "like": "Thích",
+          "loadError": "Không thể tải bài viết blog"
+        }
+      },
       "admin": {
         "sidebar": {
           "dashboard": "Bảng điều khiển",
           "users": "Người dùng",
-          "jobs": "Việc làm",
+          "jobs": "Công việc",
           "companies": "Công ty",
-          "applications": "Đơn ứng tuyển",
+          "applications": "Ứng tuyển",
           "courses": "Khóa học",
+          "blog": "Blog",
           "contact": "Tin nhắn liên hệ",
-          "media": "Thư viện media",
+          "media": "Thư viện ảnh",
           "settings": "Cài đặt"
         },
         "dashboard": {
@@ -674,6 +1387,85 @@ const resources = {
             "message": "Nội dung"
           }
         },
+        "blogs": {
+          "title": "Quản lý blog",
+          "subtitle": "Quản lý bài viết và bài viết trên blog",
+          "addNew": "Thêm bài viết mới",
+          "loading": "Đang tải blog...",
+          "noBlogs": "Không tìm thấy bài viết blog nào",
+          "noBlogsDescription": "Bắt đầu bằng cách tạo một bài viết blog mới.",
+          "search": {
+            "title": "Tìm kiếm blog",
+            "placeholder": "Tìm kiếm blog theo tiêu đề hoặc nội dung...",
+            "button": "Tìm kiếm"
+          },
+          "filters": {
+            "statusPlaceholder": "Tất cả trạng thái",
+            "allStatus": "Tất cả trạng thái",
+            "published": "Đã đăng",
+            "draft": "Bản nháp"
+          },
+          "actions": {
+            "edit": "Chỉnh sửa",
+            "delete": "Xóa",
+            "publish": "Đăng",
+            "unpublish": "Hủy đăng",
+            "deleteConfirm": "Bạn có chắc chắn muốn xóa bài viết blog này không?"
+          },
+          "pagination": {
+            "previous": "Trước",
+            "next": "Sau",
+            "pageInfo": "Trang {{current}}/{{total}}"
+          },
+          "listTitle": "Bài viết blog ({{count}})",
+          "error": {
+            "retry": "Thử lại"
+          },
+          "table": {
+            "image": "Hình ảnh",
+            "title": "Tiêu đề",
+            "author": "Tác giả",
+            "status": "Trạng thái",
+            "category": "Danh mục",
+            "date": "Ngày",
+            "actions": "Hành động"
+          },
+          "edit": {
+            "title": "Chỉnh sửa bài viết",
+            "subtitle": "Cập nhật nội dung và cài đặt bài viết",
+            "back": "Quay lại danh sách",
+            "editMode": "Chế độ chỉnh sửa",
+            "preview": "Xem trước",
+            "basicInfo": "Thông tin cơ bản",
+            "basicInfoDesc": "Nhập thông tin cơ bản cho bài viết của bạn",
+            "titleLabel": "Tiêu đề",
+            "titlePlaceholder": "Nhập tiêu đề bài viết",
+            "excerptLabel": "Trích dẫn",
+            "excerptPlaceholder": "Nhập trích dẫn ngắn cho bài viết",
+            "excerptDesc": "Tóm tắt ngắn gọn về bài viết (tùy chọn)",
+            "categoryLabel": "Danh mục",
+            "categoryPlaceholder": "Nhập danh mục",
+            "statusLabel": "Trạng thái",
+            "statusPlaceholder": "Chọn trạng thái",
+            "statusDraft": "Bản nháp",
+            "statusPublished": "Đã đăng",
+            "content": "Nội dung",
+            "contentDesc": "Viết nội dung bài viết của bạn",
+            "contentLabel": "Nội dung",
+            "contentPlaceholder": "Viết nội dung bài viết của bạn ở đây...",
+            "imageLabel": "Hình ảnh nổi bật",
+            "imageDesc": "Tải lên hình ảnh nổi bật cho bài viết blog của bạn (tối đa 5MB)",
+            "uploading": "Đang tải lên...",
+            "cancel": "Hủy",
+            "save": "Lưu thay đổi",
+            "saving": "Đang lưu..."
+          },
+          "create": {
+            "title": "Tạo bài viết mới",
+            "subtitle": "Tạo bài viết blog mới",
+            "save": "Tạo bài viết"
+          }
+        },
         "users": {
           "title": "Quản lý người dùng",
           "subtitle": "Quản lý người dùng, vai trò và quyền hạn",
@@ -709,6 +1501,29 @@ const resources = {
           "error": {
             "title": "Lỗi tải danh sách người dùng",
             "retry": "Thử lại"
+          },
+          "create": {
+            "title": "Tạo người dùng mới",
+            "form_title": "Thông tin người dùng",
+            "back": "Quay lại danh sách",
+            "cancel": "Hủy",
+            "submit": "Tạo người dùng",
+            "creating": "Đang tạo...",
+            "success": "Tạo người dùng thành công!"
+          },
+          "fields": {
+            "name": "Họ và tên",
+            "name_placeholder": "Nhập họ và tên",
+            "email": "Email",
+            "email_placeholder": "Nhập email",
+            "role": "Vai trò",
+            "role_placeholder": "Chọn vai trò",
+            "phone": "Số điện thoại",
+            "phone_placeholder": "Nhập số điện thoại",
+            "address": "Địa chỉ",
+            "address_placeholder": "Nhập địa chỉ",
+            "bio": "Tiểu sử",
+            "bio_placeholder": "Nhập tiểu sử"
           }
         },
         "jobs": {
@@ -757,6 +1572,43 @@ const resources = {
           "error": {
             "title": "Lỗi tải danh sách công việc",
             "retry": "Thử lại"
+          },
+          "create": {
+            "title": "Tạo công việc mới",
+            "form_title": "Chi tiết công việc",
+            "back": "Quay lại danh sách",
+            "cancel": "Hủy",
+            "submit": "Tạo công việc",
+            "creating": "Đang tạo...",
+            "success": "Tạo công việc thành công!"
+          },
+          "fields": {
+            "title": "Tiêu đề công việc",
+            "title_placeholder": "Nhập tiêu đề công việc",
+            "company": "Công ty",
+            "company_placeholder": "Chọn công ty",
+            "description": "Mô tả",
+            "description_placeholder": "Nhập mô tả công việc",
+            "location": "Địa điểm",
+            "location_placeholder": "Nhập địa điểm làm việc",
+            "type": "Loại công việc",
+            "type_placeholder": "Chọn loại công việc",
+            "experience": "Kinh nghiệm",
+            "experience_placeholder": "Chọn mức kinh nghiệm",
+            "salary_min": "Lương tối thiểu",
+            "salary_min_placeholder": "Nhập lương tối thiểu",
+            "salary_max": "Lương tối đa",
+            "salary_max_placeholder": "Nhập lương tối đa",
+            "status": "Trạng thái",
+            "status_placeholder": "Chọn trạng thái"
+          },
+          "experience": {
+            "entry": "Mới bắt đầu",
+            "junior": "Junior",
+            "mid": "Trung cấp",
+            "senior": "Senior",
+            "lead": "Trưởng nhóm",
+            "executive": "Cấp quản lý"
           }
         },
         "companies": {
@@ -787,6 +1639,32 @@ const resources = {
           "error": {
             "title": "Lỗi tải danh sách công ty",
             "retry": "Thử lại"
+          },
+          "create": {
+            "title": "Tạo công ty mới",
+            "form_title": "Thông tin công ty",
+            "back": "Quay lại danh sách",
+            "cancel": "Hủy",
+            "submit": "Tạo công ty",
+            "creating": "Đang tạo...",
+            "success": "Tạo công ty thành công!"
+          },
+          "fields": {
+            "name": "Tên công ty",
+            "name_placeholder": "Nhập tên công ty",
+            "website": "Website",
+            "website_placeholder": "Nhập địa chỉ website",
+            "description": "Mô tả",
+            "description_placeholder": "Nhập mô tả công ty",
+            "size": "Quy mô",
+            "size_placeholder": "Chọn quy mô công ty",
+            "employees": "nhân viên",
+            "founded": "Thành lập",
+            "founded_placeholder": "Năm thành lập",
+            "location": "Địa điểm",
+            "location_placeholder": "Nhập địa điểm",
+            "industry": "Ngành nghề",
+            "industry_placeholder": "Nhập ngành nghề"
           }
         },
         "applications": {
@@ -906,6 +1784,7 @@ const resources = {
       "nav.jobs": "Tìm việc làm",
       "nav.employers": "Dành cho nhà tuyển dụng",
       "nav.courses": "Khóa học",
+      "nav.blog": "Blog",
       "nav.companies": "Công ty",
       "nav.candidates": "Ứng Viên",
       "nav.about": "Giới thiệu",
@@ -996,10 +1875,140 @@ const resources = {
       "auth.create": "Tạo tài khoản",
       "jobs.title": "Tìm kiếm công việc",
       "jobs.search_placeholder": "Tìm kiếm theo chức danh, kỹ năng...",
+      "jobs.location_placeholder": "Địa điểm",
+      "jobs.loading": "Đang tải...",
+      "jobs.job_type": "Loại công việc",
+      "jobs.job_type.all": "Tất cả",
+      "jobs.job_type.full_time": "Toàn thời gian",
+      "jobs.job_type.full_time_short": "Toàn TG",
+      "jobs.job_type.part_time": "Bán thời gian",
+      "jobs.job_type.part_time_short": "Bán TG",
+      "jobs.job_type.internship": "Thực tập sinh",
+      "jobs.job_type.internship_short": "Thực tập",
+      "jobs.job_type.remote": "Làm từ xa",
+      "jobs.job_type.remote_short": "Từ xa",
+      "jobs.advanced_filter": "Bộ lọc nâng cao",
+      "jobs.advanced_filter_desc": "Tùy chỉnh tìm kiếm của bạn với các bộ lọc chi tiết",
+      "jobs.filter": {
+        "salary": "Mức lương",
+        "experience": "Kinh nghiệm",
+        "reset": "Đặt lại",
+        "apply": "Áp dụng",
+        "salary_ranges": {
+          "under_15m": "Dưới 15M",
+          "15m_25m": "15M - 25M",
+          "25m_40m": "25M - 40M",
+          "above_40m": "Trên 40M"
+        },
+        "experience_levels": {
+          "fresh": "Mới TN",
+          "1_3_years": "1-3 năm",
+          "3_5_years": "3-5 năm",
+          "5_plus_years": "5+ năm"
+        }
+      },
+      "jobs.view_detail": "Xem chi tiết",
+      "jobs.retry": "Thử lại",
+      "jobs.no_results": "Không tìm thấy công việc nào",
+      "jobs.try_different": "Hãy thử tìm kiếm với từ khóa khác hoặc điều chỉnh bộ lọc",
+      "jobs.clear_filters": "Xóa bộ lọc",
+      "jobs.unsave_job": "Bỏ lưu công việc",
+      "jobs.save_job": "Lưu công việc",
+      "jobs.share": "Chia sẻ",
+      "job_detail": {
+        "loading": "Đang tải...",
+        "back_to_list": "Quay lại danh sách",
+        "job_not_found": "Không tìm thấy công việc",
+        "view_job_list": "Xem danh sách công việc",
+        "link_copied": "Đã sao chép liên kết công việc!",
+        "share": "Chia sẻ",
+        "job_type_label": "Loại hình",
+        "experience_label": "Kinh nghiệm",
+        "no_experience_required": "Không yêu cầu",
+        "salary_label": "Mức lương",
+        "negotiable": "Thỏa thuận",
+        "from": "Từ",
+        "to": "Đến",
+        "deadline_label": "Hạn nộp",
+        "no_deadline": "Không giới hạn",
+        "required_skills": "Kỹ năng yêu cầu",
+        "industry": "Ngành nghề",
+        "job_description": "Mô tả công việc",
+        "about_company": "Về công ty",
+        "applied": "Đã ứng tuyển",
+        "apply_now": "Ứng tuyển ngay",
+        "apply_title": "Ứng tuyển: {{title}}",
+        "apply_description": "Vui lòng chọn CV và nhập thư giới thiệu (không bắt buộc)",
+        "select_cv": "Chọn CV",
+        "no_cv": "Chưa có CV?",
+        "upload_new_cv": "Upload CV mới",
+        "cover_letter": "Thư giới thiệu (không bắt buộc)",
+        "cover_letter_placeholder": "Giới thiệu về bản thân, kinh nghiệm và lý do bạn phù hợp với vị trí này...",
+        "characters": "ký tự",
+        "cancel": "Hủy",
+        "file_description": "Chọn file CV của bạn (PDF, DOC, DOCX - Tối đa 5MB)",
+        "sending": "Đang gửi...",
+        "submit_application": "Gửi hồ sơ",
+        "posted_date": "Đăng ngày: {{date}}",
+        "file_too_large": "File quá lớn! Vui lòng chọn file nhỏ hơn 5MB",
+        "uploading": "Đang upload...",
+        "click_to_select": "Click để chọn file",
+        "drag_drop": "hoặc kéo thả file vào đây",
+        "login_to_apply": "Vui lòng đăng nhập để ứng tuyển!",
+        "upload_cv_to_apply": "Vui lòng upload CV trước khi ứng tuyển!",
+        "select_cv_to_apply": "Vui lòng chọn CV!",
+        "apply_success": "✅ Ứng tuyển thành công! Chúc bạn may mắn!",
+        "error_prefix": "❌",
+        "generic_error": "Có lỗi xảy ra. Vui lòng thử lại!",
+        "cv_upload_success": "✅ Upload CV thành công!",
+        "cv_upload_failed": "❌ Upload thất bại. Vui lòng thử lại!"
+      },
       "companies.title": "Công ty hàng đầu",
       "companies.search_placeholder": "Tìm kiếm công ty theo tên, ngành nghề...",
       "companies.search": "Tìm kiếm",
       "companies.no_results": "Không tìm thấy công ty phù hợp",
+      "companies.loading_error": "Không thể tải danh sách công ty",
+      "companies.retry": "Thử lại",
+      "companies.search_label": "Tìm kiếm công ty",
+      "companies.not_updated": "Chưa cập nhật",
+      "companies.no_description": "Chưa có mô tả",
+      "companies.jobs_count": "{{count}} vị trí đang tuyển",
+      "companies.founded": "Thành lập",
+      "companies.view_details": "Xem chi tiết",
+      "company_detail": {
+        "loading": "Đang tải...",
+        "back_to_list": "Quay lại danh sách",
+        "company_not_found": "Không tìm thấy công ty",
+        "view_company_list": "Xem danh sách công ty",
+        "industry_not_updated": "Chưa cập nhật ngành nghề",
+        "founded": "Thành lập",
+        "size": "Quy mô",
+        "contact_info": "Thông tin liên hệ",
+        "company_introduction": "Giới thiệu công ty",
+        "overview": "Tổng quan",
+        "jobs": "Việc làm",
+        "statistics": "Thống kê",
+        "job_positions": "Vị trí tuyển dụng",
+        "view_all": "Xem tất cả",
+        "no_job_positions": "Công ty này hiện chưa có vị trí tuyển dụng nào",
+        "view_detail": "Xem chi tiết",
+        "deadline": "Hạn nộp",
+        "posted_date": "Đăng ngày",
+        "load_company_error": "Không thể tải thông tin công ty",
+        "remove_favorite_success": "Đã bỏ yêu thích công ty",
+        "add_favorite_success": "Đã thêm công ty vào yêu thích",
+        "view_company_info": "Xem thông tin công ty",
+        "on_connectjobs": "trên ConnectJobs",
+        "if_browser_not_support_share": "Fallback nếu trình duyệt không hỗ trợ share",
+        "copy_link_success": "Đã sao chép đường dẫn vào clipboard",
+        "job_statistics": "Thống kê việc làm",
+        "latest_job": "Việc làm mới nhất",
+        "popular_job_type": "Loại việc làm phổ biến",
+        "undefined": "Không xác định",
+        "average_salary": "Mức lương trung bình",
+        "not_updated": "Chưa cập nhật",
+        "no_statistics_data": "Chưa có dữ liệu thống kê"
+      },
       "courses.title": "Khóa học nâng cao kỹ năng",
       "courses.search_placeholder": "Tìm kiếm khóa học theo tên, giảng viên, chủ đề...",
       "courses.students": "học viên",
@@ -1040,18 +2049,88 @@ const resources = {
       "cta.title": "Sẵn sàng thăng hạng sự nghiệp?",
       "cta.subtitle": "Tạo hồ sơ, tải CV và nhận đề xuất cá nhân hoá ngay hôm nay.",
       "candidates.title": "Ứng viên tài năng",
+      "candidates.subtitle": "Tìm kiếm và kết nối với những tài năng xuất sắc",
       "candidates.search_placeholder": "Tìm kiếm ứng viên theo tên, vị trí, kỹ năng...",
-      "candidates.search": "Tìm kiếm",
-      "candidates.no_results": "Không tìm thấy ứng viên nào",
+      "candidates.detail.back": "Quay lại",
+      "candidates.detail.no_applications": "Không tìm thấy hồ sơ ứng tuyển",
+      "candidates.detail.no_applications_message": "Ứng viên này chưa ứng tuyển vị trí nào",
+      "candidates.detail.select_application": "Chọn hồ sơ ứng tuyển",
+      "candidates.detail.applications_count": "Ứng viên này đã ứng tuyển {{count}} vị trí",
+      "candidates.detail.no_application_selected": "Chưa chọn hồ sơ ứng tuyển",
+      "candidates.detail.no_application_message": "Ứng viên này chưa ứng tuyển vị trí nào",
+      "candidates.detail.application_info": "Thông tin ứng tuyển",
+      "candidates.detail.position": "Vị trí",
+      "candidates.detail.company": "Công ty",
+      "candidates.detail.status": "Trạng thái",
+      "candidates.detail.applied_date": "Ngày ứng tuyển",
+      "candidates.detail.cover_letter": "Thư xin việc",
+      "candidates.detail.employer_feedback": "Phản hồi từ nhà tuyển dụng",
+      "candidates.detail.view_cv": "Xem CV: {{fileName}}",
+      "candidates.detail.update_status": "Cập nhật trạng thái",
+      "candidates.detail.send_message": "Gửi tin nhắn",
+      "candidates.detail.download_cv": "Tải CV",
+      "candidates.detail.email": "Email",
+      "candidates.detail.call": "Gọi",
+      "candidates.detail.message": "Tin nhắn",
+      "candidates.detail.links": "Liên kết",
+      "candidates.detail.overview": "Tổng quan",
+      "candidates.detail.application": "Hồ sơ ứng tuyển",
+      "candidates.detail.skills": "Kỹ năng",
+      "candidates.detail.years_experience": "{{years}} năm kinh nghiệm",
+      "candidates.detail.no_skills": "Ứng viên chưa cập nhật kỹ năng",
+      "candidates.detail.biography": "Giới thiệu",
+      "candidates.detail.experience": "Kinh nghiệm",
+      "candidates.detail.education": "Học vấn",
+      "candidates.detail.expected_salary": "Mức lương mong muốn",
+      "candidates.detail.available_date": "Có thể làm việc",
+      "candidates.detail.status_update.title": "Cập nhật trạng thái hồ sơ",
+      "candidates.detail.status_update.description": "Thay đổi trạng thái hồ sơ ứng tuyển của {candidateName}",
+      "candidates.detail.status_label": "Trạng thái",
+      "candidates.detail.status.pending": "Chờ xét duyệt",
+      "candidates.detail.status.reviewing": "Đang xem xét",
+      "candidates.detail.status.interview": "Phỏng vấn",
+      "candidates.detail.status.offer": "Chấp nhận",
+      "candidates.detail.status.rejected": "Từ chối",
+      "candidates.detail.feedback_label": "Phản hồi (tùy chọn)",
+      "candidates.detail.feedback_placeholder": "Nhập phản hồi cho ứng viên...",
+      "candidates.detail.cancel": "Hủy",
+      "candidates.detail.sending": "Đang gửi...",
+      "candidates.detail.send_message_button": "Gửi tin nhắn",
+      "candidates.sort_latest": "Mới nhất",
+      "candidates.sort_rating": "Đánh giá cao",
       "candidates.advanced_filter": "Bộ lọc nâng cao",
+      "candidates.advanced_filters": "Bộ lọc nâng cao",
+      "candidates.filter_description": "Tìm kiếm ứng viên phù hợp với yêu cầu của bạn",
+      "candidates.reset": "Đặt lại",
+      "candidates.apply": "Áp dụng",
+      "candidates.no_results": "Không tìm thấy ứng viên nào",
       "candidates.try_different": "Hãy thử tìm kiếm với từ khóa khác hoặc điều chỉnh bộ lọc",
       "candidates.clear_filters": "Xóa bộ lọc",
+      "candidates.contact": "Liên hệ",
+      "candidates.contact_tooltip": "Gửi tin nhắn cho ứng viên",
+      "candidates.save_tooltip": "Lưu hồ sơ",
+      "candidates.view_profile": "Xem hồ sơ",
+      "candidates.search": "Tìm kiếm",
       "footer.rights": "© 2024 KC JOBS. Tất cả quyền được bảo lưu.",
       "footer.product": "Sản phẩm",
       "footer.company": "Công ty",
       "footer.search_jobs": "Tìm việc làm",
       "footer.for_employers": "Dành cho nhà tuyển dụng",
       "footer.courses": "Khóa học",
+      "footer.blog": "Blog",
+      "courses": {
+        "title": "Khóa học nâng cao kỹ năng",
+        "search_placeholder": "Tìm kiếm khóa học theo tên, giảng viên, chủ đề...",
+        "students": "học viên",
+        "no_results": "Không tìm thấy khóa học phù hợp",
+        "special_title": "Khám Phá Kiến Thức Mới",
+        "support": "Hỗ trợ",
+        "satisfied": "Hài lòng",
+        "new_course": "Khóa học mới",
+        "featured_course": "Khóa học nổi bật",
+        "special_courses": "Khóa Học Đặc Sắc",
+        "view_all": "Xem chi tiết khóa học"
+      },
       "footer.about": "Giới thiệu",
       "footer.careers": "Tuyển dụng",
       "footer.contact": "Liên hệ",
@@ -1088,6 +2167,31 @@ const resources = {
           "candidates_count": "{{count}} ứng viên"
         }
       },
+      "guest": {
+        "welcome": "Chào mừng bạn đến với KC JOBS!",
+        "description": "Bạn đang truy cập với tư cách khách tham quan. Khám phá cơ hội việc làm, công ty và khóa học.",
+        "browse_jobs": "Xem việc làm",
+        "explore_companies": "Khám phá công ty",
+        "view_courses": "Xem khóa học",
+        "total_jobs": "Tổng số việc làm",
+        "total_companies": "Công ty",
+        "total_courses": "Khóa học",
+        "available": "Đang tuyển dụng",
+        "hiring": "Đang tuyển dụng",
+        "available_now": "Sẵn sàng học",
+        "mode_title": "Chế độ khách tham quan",
+        "limitations_description": "Bạn có thể xem nội dung nhưng không thể thực hiện các hành động sau:",
+        "cannot_apply": "Không thể ứng tuyển việc làm",
+        "cannot_post": "Không thể đăng tin tuyển dụng",
+        "cannot_message": "Không thể nhắn tin",
+        "cannot_save": "Không thể lưu việc làm",
+        "signup_cta": "Đăng ký tài khoản",
+        "login_cta": "Đăng nhập ngay",
+        "featured_jobs": "Việc làm nổi bật",
+        "latest_jobs": "Những công việc mới nhất",
+        "view_all": "Xem tất cả",
+        "login_to_see": "Đăng nhập để xem chi tiết"
+      },
       "job": {
         "type": {
           "full_time": "Toàn thời gian"
@@ -1110,7 +2214,41 @@ const resources = {
         },
         "instructor": {
           "default": "Nguyễn Văn A"
-        }
+        },
+        "reviews": "đánh giá",
+        "instructor_tab": "Giảng viên",
+        "what_youll_learn": "Bạn sẽ học được gì",
+        "requirements": "Yêu cầu",
+        "content": "Nội dung",
+        "overview": "Tổng quan",
+        "buy_now": "Mua ngay",
+        "favorite": "Yêu thích",
+        "share": "Chia sẻ",
+        "includes": "Khóa học bao gồm:",
+        "videos": "video bài giảng",
+        "exercises": "bài tập thực hành",
+        "downloadable_materials": "Tài liệu có thể tải xuống",
+        "completion_certificate": "Chứng chỉ hoàn thành",
+        "discount_ends": "Giảm giá kết thúc sau 2 ngày!",
+        "added_to_favorites": "Đã thêm vào yêu thích",
+        "removed_from_favorites": "Đã xóa khỏi yêu thích",
+        "link_copied": "Đã sao chép liên kết!",
+        "share_error": "Không thể chia sẻ khóa học",
+        "review_submitted": "Đánh giá của bạn đã được gửi thành công!",
+        "related_courses": "Khóa học liên quan",
+        "leave_your_review": "Để lại đánh giá của bạn",
+        "full_name": "Họ và tên",
+        "email": "Email",
+        "phone": "Số điện thoại",
+        "review": "Đánh giá",
+        "share_experience": "Chia sẻ trải nghiệm của bạn về khóa học",
+        "submit_review": "Gửi đánh giá",
+        "playing": "Đang phát",
+        "reviews_from_students": "Đánh giá từ học viên",
+        "stars": "sao",
+        "full_name_placeholder": "Nhập họ và tên",
+        "email_placeholder": "Nhập email",
+        "phone_placeholder": "Nhập số điện thoại"
       },
       "contact": {
         "title": "Liên hệ với chúng tôi",
@@ -1153,6 +2291,270 @@ const resources = {
         "error": {
           "title": "Có lỗi xảy ra!",
           "description": "Không thể gửi tin nhắn. Vui lòng thử lại sau."
+        }
+      },
+      "about": {
+        "title": "Tuyển Dụng Tốt Nhất KC JOBS",
+        "mission_vision": "Sứ mệnh & Tầm nhìn",
+        "mission": "Sứ mệnh",
+        "vision": "Tầm nhìn",
+        "mission_text": "Kết nối tài năng IT với những cơ hội việc làm tuyệt vời, thúc đẩy sự phát triển của ngành công nghệ thông tin tại Việt Nam.",
+        "vision_text": "Trở thành nền tảng tuyển dụng IT hàng đầu tại Việt Nam, nơi tài năng và cơ hội gặp nhau một cách hiệu quả và bền vững.",
+        "features": "Tính năng nổi bật",
+        "values": "Giá trị cốt lõi",
+        "technologies": "Công nghệ sử dụng",
+        "technologies.description": "Công nghệ hiện đại chúng tôi sử dụng để xây dựng nền tảng",
+        "cta": "Bắt đầu ngay hôm nay",
+        "cta_text": "Tham gia cộng đồng Connect Jobs và khám phá những cơ hội việc làm tuyệt vời dành cho bạn",
+        "cta_find_jobs": "Tìm việc làm",
+        "cta_post_jobs": "Đăng tin tuyển dụng",
+        "cta.title": "Bắt đầu ngay hôm nay",
+        "cta.description": "Tham gia cộng đồng KC JOBS và khám phá cơ hội việc làm tuyệt vời",
+        "hero.subtitle": "Nền tảng kết nối tuyển dụng hàng đầu dành cho các chuyên gia IT",
+        "mission.description": "Sứ mệnh của chúng tôi là kết nối các chuyên gia IT tài năng với các cơ hội việc làm phù hợp nhất.",
+        "vision.description": "Tầm nhìn của chúng tôi là trở thành nền tảng tuyển dụng IT hàng đầu tại Việt Nam.",
+        "features.description": "Những tính năng nổi bật giúp bạn tìm kiếm việc làm hiệu quả",
+        "values.description": "Giá trị cốt lõi định hướng mọi hoạt động của chúng tôi",
+        "market.title": "Thị trường việc làm IT",
+        "market.description": "Thống kê và xu hướng thị trường việc làm công nghệ thông tin",
+        "modal.title": "Nhập URL ảnh",
+        "modal.description": "Nhập đường dẫn URL đến ảnh cho {{jobTitle}}",
+        "modal.cancel": "Hủy",
+        "modal.save": "Lưu",
+        "upload.computer": "Tải lên từ máy tính",
+        "upload.url": "Nhập URL ảnh",
+        "features_list": {
+          "technology": {
+            "title": "Công nghệ tiên tiến",
+            "description": "Sử dụng các công nghệ hiện đại nhất để tạo ra trải nghiệm tuyệt vời cho người dùng"
+          },
+          "community": {
+            "title": "Kết nối cộng đồng",
+            "description": "Kết nối nhà tuyển dụng và ứng viên một cách hiệu quả và nhanh chóng"
+          },
+          "future": {
+            "title": "Định hướng tương lai",
+            "description": "Hỗ trợ phát triển sự nghiệp và tìm kiếm cơ hội việc làm phù hợp"
+          },
+          "speed": {
+            "title": "Tốc độ vượt trội",
+            "description": "Hệ thống được tối ưu hóa để mang lại hiệu suất cao nhất"
+          }
+        },
+        "values_list": {
+          "dedication": {
+            "title": "Tận tâm",
+            "description": "Luôn đặt nhu cầu của người dùng lên hàng đầu"
+          },
+          "professionalism": {
+            "title": "Chuyên nghiệp",
+            "description": "Cam kết chất lượng dịch vụ cao nhất"
+          },
+          "innovation": {
+            "title": "Đổi mới",
+            "description": "Không ngừng cải tiến và phát triển"
+          },
+          "collaboration": {
+            "title": "Hợp tác",
+            "description": "Xây dựng mối quan hệ bền vững với khách hàng"
+          }
+        }
+      },
+      "blogs": {
+        "title": "Quản lý Blog",
+        "subtitle": "Quản lý bài viết và tin tức",
+        "addNew": "Thêm bài viết mới",
+        "loading": "Đang tải bài viết...",
+        "noBlogs": "Không tìm thấy bài viết nào",
+        "noBlogsDescription": "Bắt đầu bằng cách tạo bài viết mới.",
+        "search": {
+          "title": "Tìm kiếm bài viết",
+          "placeholder": "Tìm theo tiêu đề hoặc nội dung...",
+          "button": "Tìm kiếm"
+        },
+        "filters": {
+          "statusPlaceholder": "Tất cả trạng thái",
+          "allStatus": "Tất cả trạng thái",
+          "published": "Đã xuất bản",
+          "draft": "Bản nháp"
+        },
+        "actions": {
+          "edit": "Chỉnh sửa",
+          "delete": "Xóa",
+          "publish": "Xuất bản",
+          "unpublish": "Hủy xuất bản",
+          "deleteConfirm": "Bạn có chắc chắn muốn xóa bài viết này không?"
+        },
+        "pagination": {
+          "previous": "Trước",
+          "next": "Sau",
+          "pageInfo": "Trang {{current}} trên {{total}}"
+        },
+        "listTitle": "Bài viết ({{count}})",
+        "error": {
+          "retry": "Thử lại"
+        },
+        "table": {
+          "title": "Tiêu đề",
+          "author": "Tác giả",
+          "status": "Trạng thái",
+          "category": "Danh mục",
+          "date": "Ngày",
+          "actions": "Hành động"
+        }
+      },
+      "home": {
+        "stats": {
+          "users": "Người dùng",
+          "jobs": "Việc làm",
+          "applications": "Ứng tuyển",
+          "success_rate": "Tỷ lệ thành công"
+        },
+        "hero": {
+          "title": "Tìm kiếm công việc mơ ước của bạn",
+          "subtitle": "Chúng tôi giúp bạn tìm kiếm và ứng tuyển các công việc phù hợp với kỹ năng và sở thích của bạn",
+          "it_jobs": "Việc làm IT",
+          "courses": "Khóa học",
+          "companies": "Công ty"
+        },
+        "charts": {
+          "title": "Thống kê thị trường việc làm",
+          "subtitle": "Dữ liệu thực tế về nhu cầu tuyển dụng và xu hướng ngành nghề",
+          "it_fields": "Việc làm theo lĩnh vực IT",
+          "it_fields_desc": "Số lượng việc làm đang tuyển theo các lĩnh vực công nghệ thông tin",
+          "locations": "Việc làm theo khu vực",
+          "locations_desc": "Số lượng việc làm đang tuyển theo các thành phố lớn"
+        },
+        "provinces": {
+          "title": "Tìm việc theo tỉnh thành",
+          "subtitle": "Khám phá cơ hội việc làm tại các tỉnh thành phố trên cả nước",
+          "upload_error": "Kích thước file không được vượt quá 2MB!",
+          "upload_success": "Ảnh cho {{location}} đã được cập nhật!",
+          "remove_success": "Ảnh cho {{location}} đã được xóa!",
+          "locations_list": {
+            "hn": "Hà Nội",
+            "hcm": "TP.HCM",
+            "dn": "Đà Nẵng",
+            "hp": "Hải Phòng",
+            "ct": "Cần Thơ",
+            "bd": "Bình Dương",
+            "dni": "Đồng Nai",
+            "kh": "Khánh Hòa",
+            "vt": "Bà Rịa - Vũng Tàu",
+            "hy": "Hưng Yên"
+          }
+        },
+        "process": {
+          "title": "Bắt đầu trong 4 bước đơn giản",
+          "subtitle": "Quy trình nhanh chóng và dễ dàng để tìm công việc mơ ước của bạn",
+          "steps": {
+            "search": "Tìm kiếm",
+            "search_desc": "Nhập từ khóa tìm kiếm công việc",
+            "detail": "Xem chi tiết",
+            "detail_desc": "Xem thông tin chi tiết về công việc",
+            "apply": "Ứng tuyển",
+            "apply_desc": "Gửi hồ sơ ứng tuyển",
+            "hire": "Nhận việc",
+            "hire_desc": "Nhận thông tin về việc làm"
+          }
+        },
+        "categories": {
+          "title": "Các lĩnh vực công nghệ thông tin",
+          "subtitle": "Chọn lĩnh vực công nghệ thông tin phù hợp với kỹ năng và sở thích của bạn",
+          "frontend": {
+            "title": "Frontend",
+            "desc": "Phát triển giao diện người dùng"
+          },
+          "backend": {
+            "title": "Backend",
+            "desc": "Phát triển máy chủ"
+          },
+          "mobile": {
+            "title": "Mobile",
+            "desc": "Phát triển ứng dụng di động"
+          },
+          "data_science": {
+            "title": "Data Science",
+            "desc": "Phân tích dữ liệu"
+          },
+          "devops": {
+            "title": "DevOps",
+            "desc": "Quản lý triển khai"
+          },
+          "cyber_security": {
+            "title": "Cyber Security",
+            "desc": "Bảo mật mạng"
+          },
+          "cloud_computing": {
+            "title": "Cloud Computing",
+            "desc": "Tính toán đám mây"
+          },
+          "cloud_services": {
+            "title": "Cloud Services",
+            "desc": "Dịch vụ đám mây"
+          }
+        },
+        "testimonials": {
+          "title": "Đánh giá từ người dùng",
+          "subtitle": "Những lời khen ngợi từ những người đã sử dụng dịch vụ của chúng tôi",
+          "john_doe": {
+            "quote": "Tôi rất hài lòng với dịch vụ tìm kiếm việc làm của bạn. Quá trình tìm kiếm nhanh chóng và dễ dàng, và tôi đã tìm thấy công việc mơ ước của mình rất nhanh.",
+            "name": "John Doe",
+            "role": "Frontend Developer"
+          },
+          "jane_smith": {
+            "quote": "Dịch vụ của bạn rất tốt, tôi đã tìm thấy nhiều cơ hội việc làm phù hợp với kỹ năng của mình. Cảm ơn!",
+            "name": "Jane Smith",
+            "role": "Backend Developer"
+          },
+          "jack_wilson": {
+            "quote": "Tôi rất hài lòng với dịch vụ của bạn. Quá trình ứng tuyển rất dễ dàng và tôi đã nhận được nhiều lời mời phỏng vấn.",
+            "name": "Jack Wilson",
+            "role": "Mobile Developer"
+          }
+        },
+        "features": {
+          "title": "Các tính năng nổi bật",
+          "subtitle": "Những tính năng giúp bạn tìm kiếm và ứng tuyển công việc một cách dễ dàng và hiệu quả",
+          "advanced_search": {
+            "title": "Tìm kiếm nâng cao",
+            "desc": "Tìm kiếm công việc theo nhiều tiêu chí khác nhau"
+          },
+          "job_filtering": {
+            "title": "Lọc công việc",
+            "desc": "Lọc công việc theo các tiêu chí cụ thể"
+          },
+          "online_apply": {
+            "title": "Ứng tuyển trực tuyến",
+            "desc": "Gửi hồ sơ ứng tuyển trực tuyến một cách dễ dàng"
+          },
+          "track_applications": {
+            "title": "Theo dõi ứng tuyển",
+            "desc": "Theo dõi trạng thái ứng tuyển của bạn"
+          },
+          "update_info": {
+            "title": "Cập nhật thông tin",
+            "desc": "Cập nhật thông tin cá nhân và kỹ năng của bạn"
+          },
+          "manage_profile": {
+            "title": "Quản lý hồ sơ",
+            "desc": "Quản lý và cập nhật hồ sơ ứng tuyển của bạn"
+          },
+          "upload_resume": {
+            "title": "Tải lên hồ sơ",
+            "desc": "Tải lên hồ sơ cá nhân và các tài liệu liên quan"
+          },
+          "job_recommendations": {
+            "title": "Đề xuất công việc",
+            "desc": "Nhận đề xuất công việc phù hợp với kỹ năng của bạn"
+          }
+        },
+        "cta": {
+          "title": "Sẵn sàng bắt đầu sự nghiệp mơ ước của bạn?",
+          "subtitle": "Tham gia cùng hàng ngàn người dùng đã tìm được công việc phù hợp",
+          "free_account": "Tạo tài khoản miễn phí",
+          "explore_jobs": "Khám phá việc làm",
+          "chat_community": "Chat Cộng Đồng"
         }
       },
 

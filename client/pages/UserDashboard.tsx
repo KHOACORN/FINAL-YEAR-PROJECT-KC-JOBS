@@ -24,31 +24,45 @@ import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import {
   Briefcase,
-  FileText,
-  BookmarkCheck,
-  CheckCircle2,
   Clock,
-  AlertCircle,
-  TrendingUp,
   Eye,
-  Send,
-  Trash2,
-  ExternalLink,
-  Loader2,
+  BookmarkCheck,
   Upload,
   GraduationCap,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+  MessageSquare,
+  Send,
+  Sparkles,
   MessageCircle,
+  ExternalLink as External,
+  Trash2,
   User,
   ShieldCheck,
   Calendar,
+  Mail,
+  Phone,
+  BarChart3,
+  TrendingUp,
+  Users,
 } from 'lucide-react';
 import CandidateJobSuggestions from '@/components/CandidateJobSuggestions';
+import CustomLineChart from '@/components/CustomLineChart';
+import CustomPieChart from '@/components/PieChart';
 
 interface DashboardStats {
   totalApplications: number;
   pendingApplications: number;
   viewCount: number;
   savedJobsCount: number;
+}
+
+// Add interface for analytics data
+interface AnalyticsData {
+  applicationStats: Array<{ label: string; value: number; color: string }>;
+  jobTypeStats: Array<{ name: string; value: number; color: string }>;
+  statusDistribution: Array<{ name: string; value: number; color: string }>;
 }
 
 interface ContactMessage {
@@ -69,6 +83,7 @@ interface ApplicationData {
   status: string;
   coverNote?: string;
   interviewDate?: string;
+  feedback?: string;  // Thêm trường feedback từ NTD
   createdAt: string;
   job: {
     id: string;
@@ -77,6 +92,16 @@ interface ApplicationData {
       name: string;
       logoUrl?: string;
     };
+  };
+}
+
+interface SystemMessage {
+  id: string;
+  content: string;
+  createdAt: string;
+  user: {
+    name: string;
+    role: string;
   };
 }
 
@@ -149,9 +174,52 @@ export default function UserDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedApplication, setSelectedApplication] =
     useState<ApplicationData | null>(null);
+  
+  // Add state for analytics data
+  const [analyticsData, setAnalyticsData] = useState<AnalyticsData>({
+    applicationStats: [
+      { label: "Java", value: 12, color: "#3b82f6" },
+      { label: "Python", value: 8, color: "#10b981" },
+      { label: "JavaScript", value: 15, color: "#f59e0b" },
+      { label: "C#", value: 6, color: "#8b5cf6" },
+      { label: "Other", value: 9, color: "#ef4444" },
+    ],
+    jobTypeStats: [
+      { name: "Full-time", value: 25, color: "#3b82f6" },
+      { name: "Part-time", value: 8, color: "#10b981" },
+      { name: "Remote", value: 15, color: "#f59e0b" },
+      { name: "Contract", value: 7, color: "#8b5cf6" },
+    ],
+    statusDistribution: [
+      { name: "Đang chờ", value: 12, color: "#f59e0b" },
+      { name: "Đang xem xét", value: 8, color: "#3b82f6" },
+      { name: "Phỏng vấn", value: 5, color: "#8b5cf6" },
+      { name: "Nhận lời mời", value: 3, color: "#10b981" },
+      { name: "Bị từ chối", value: 7, color: "#ef4444" },
+    ]
+  });
+  
+  // Thêm state cho form liên hệ
+  const [contactForm, setContactForm] = useState({
+    name: authUser?.name || '',
+    email: authUser?.email || '',
+    subject: '',
+    message: ''
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [systemMessages, setSystemMessages] = useState<SystemMessage[]>([]);
 
   useEffect(() => {
     fetchDashboardData();
+    
+    // Handle tab navigation based on URL
+    const path = window.location.pathname;
+    const hash = window.location.hash;
+    
+    if (path === '/applications' || hash === '#applications') {
+      // This would be handled by the Tabs component
+    }
+    // Other tab handling logic can be added here if needed
   }, []);
 
   const fetchDashboardData = async () => {
@@ -159,7 +227,7 @@ export default function UserDashboard() {
       setIsLoading(true);
       const token = localStorage.getItem('token');
 
-      const [statsRes, applicationsRes, savedJobsRes, recommendedRes, contactMessagesRes] =
+      const [statsRes, applicationsRes, savedJobsRes, recommendedRes, contactMessagesRes, messagesRes] =
         await Promise.all([
           fetch('/api/user/dashboard/stats', {
             headers: { Authorization: `Bearer ${token}` },
@@ -176,6 +244,9 @@ export default function UserDashboard() {
           fetch('/api/contact/user', {
             headers: { Authorization: `Bearer ${token}` },
           }),
+          fetch('/api/chat/messages?limit=50', {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
         ]);
 
       if (statsRes.ok) {
@@ -185,7 +256,7 @@ export default function UserDashboard() {
 
       if (applicationsRes.ok) {
         const appData = await applicationsRes.json();
-        setApplications(appData.data || []);
+        setApplications(appData.applications || []);
       }
 
       if (savedJobsRes.ok) {
@@ -201,6 +272,16 @@ export default function UserDashboard() {
       if (contactMessagesRes.ok) {
         const messagesData = await contactMessagesRes.json();
         setContactMessages(messagesData.data || []);
+      }
+
+      if (messagesRes.ok) {
+        const messagesData = await messagesRes.json();
+        console.log('[UserDashboard] Fetched system messages:', messagesData.messages?.length || 0);
+        console.log('[UserDashboard] Messages:', messagesData.messages);
+        // Get all messages for the authenticated user (backend already filters by userId)
+        setSystemMessages(messagesData.messages || []);
+      } else {
+        console.error('[UserDashboard] Failed to fetch messages');
       }
     } catch (error) {
       toast.error('Không thể tải dữ liệu dashboard');
@@ -250,6 +331,41 @@ export default function UserDashboard() {
     }
   };
 
+  // Hàm xử lý gửi form liên hệ
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(contactForm),
+      });
+      
+      if (response.ok) {
+        toast.success('Tin nhắn đã được gửi thành công!');
+        setContactForm({
+          name: authUser?.name || '',
+          email: authUser?.email || '',
+          subject: '',
+          message: ''
+        });
+      } else {
+        toast.error('Có lỗi xảy ra khi gửi tin nhắn. Vui lòng thử lại.');
+      }
+    } catch (error) {
+      console.error('Error sending contact message:', error);
+      toast.error('Có lỗi xảy ra. Vui lòng thử lại sau.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -260,139 +376,225 @@ export default function UserDashboard() {
 
   return (
     <div className="min-h-screen bg-background py-8">
-      <div className="container max-w-6xl">
+      <div className="container px-4 sm:px-6 lg:px-8 py-4 sm:py-8 -mt-6 sm:-mt-8">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
           className="mb-8"
         >
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold">Dashboard</h1>
-              <p className="text-muted-foreground mt-1">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex-1">
+              <h1 className="text-2xl sm:text-3xl font-bold leading-tight">
+                <span className="inline-block px-4 py-2 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-xl shadow-lg transform transition-all duration-300 hover:scale-105 hover:shadow-xl animate-fade-in">
+                  Xin chào, {authUser?.name}! <span className="animate-pulse">👋</span>
+                </span>
+              </h1>
+              <p className="text-base text-muted-foreground mt-3 font-medium">
                 Quản lý ứng tuyển và công việc đã lưu
               </p>
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" asChild>
+            <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+              <Button variant="outline" asChild className="w-full sm:w-auto min-h-[44px]">
                 <Link to="/cv-management">
                   <Upload className="h-4 w-4 mr-2" />
-                  Quản lý CV
+                  <span className="truncate">Quản lý CV</span>
                 </Link>
               </Button>
-              <Button asChild>
-                <Link to="/course-recommendations">
+              <Button asChild className="w-full sm:w-auto min-h-[44px] bg-gradient-to-r from-indigo-600 to-purple-700 hover:from-indigo-700 hover:to-purple-800">
+                <Link to="/course-special">
                   <GraduationCap className="h-4 w-4 mr-2" />
-                  Khóa học đề xuất
+                  <span className="truncate">Khóa học</span>
                 </Link>
               </Button>
             </div>
           </div>
+          
+          {/* Stats Summary */}
+          {stats && (
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6"
+            >
+              <Card className="hover:shadow-lg transition-all duration-300 border-border/50">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        Tổng ứng tuyển
+                      </p>
+                      <p className="text-xl font-bold mt-1">
+                        {stats.totalApplications}
+                      </p>
+                    </div>
+                    <div className="h-8 w-8 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                      <Briefcase className="h-4 w-4 text-blue-500" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="hover:shadow-lg transition-all duration-300 border-border/50">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        Hồ sơ xem
+                      </p>
+                      <p className="text-xl font-bold mt-1">
+                        {stats.viewCount}
+                      </p>
+                    </div>
+                    <div className="h-8 w-8 rounded-lg bg-green-500/10 flex items-center justify-center">
+                      <Eye className="h-4 w-4 text-green-500" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="hover:shadow-lg transition-all duration-300 border-border/50">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        Công việc lưu
+                      </p>
+                      <p className="text-xl font-bold mt-1">
+                        {stats.savedJobsCount}
+                      </p>
+                    </div>
+                    <div className="h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center">
+                      <BookmarkCheck className="h-4 w-4 text-amber-500" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="hover:shadow-lg transition-all duration-300 border-border/50">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        Tỷ lệ phản hồi
+                      </p>
+                      <p className="text-xl font-bold mt-1">
+                        {stats.totalApplications > 0 ? Math.round((stats.totalApplications - stats.pendingApplications) / stats.totalApplications * 100) : 0}%
+                      </p>
+                    </div>
+                    <div className="h-8 w-8 rounded-lg bg-purple-500/10 flex items-center justify-center">
+                      <TrendingUp className="h-4 w-4 text-purple-500" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
         </motion.div>
 
-        {/* Stats Cards */}
-        {stats && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8"
-          >
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Tổng ứng tuyển
-                    </p>
-                    <p className="text-2xl font-bold mt-1">
-                      {stats.totalApplications}
-                    </p>
-                  </div>
-                  <Briefcase className="h-8 w-8 text-primary opacity-50" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Đang chờ xét duyệt
-                    </p>
-                    <p className="text-2xl font-bold mt-1">
-                      {stats.pendingApplications}
-                    </p>
-                  </div>
-                  <Clock className="h-8 w-8 text-yellow-500 opacity-50" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Lượt xem hồ sơ
-                    </p>
-                    <p className="text-2xl font-bold mt-1">
-                      {stats.viewCount}
-                    </p>
-                  </div>
-                  <Eye className="h-8 w-8 text-blue-500 opacity-50" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      Công việc đã lưu
-                    </p>
-                    <p className="text-2xl font-bold mt-1">
-                      {stats.savedJobsCount}
-                    </p>
-                  </div>
-                  <BookmarkCheck className="h-8 w-8 text-green-500 opacity-50" />
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
-
         {/* Tabs */}
-        <Tabs defaultValue="applications" className="w-full">
-          <TabsList className="grid w-full grid-cols-5">
-            <TabsTrigger value="applications">
-              Ứng tuyển ({applications.length})
+        <Tabs defaultValue="overview" className="space-y-4 w-full">
+          <TabsList className="flex justify-between p-1 bg-muted/30 rounded-lg w-full">
+            <TabsTrigger 
+              value="overview" 
+              className="px-2 py-2 text-xs font-medium rounded data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 mx-0.5 first:ml-0 last:mr-0"
+            >
+              <span className="whitespace-nowrap">Tổng quan</span>
             </TabsTrigger>
-            <TabsTrigger value="saved">
-              Đã lưu ({savedJobs.length})
+            <TabsTrigger 
+              value="applications" 
+              className="px-2 py-2 text-xs font-medium rounded data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 mx-0.5 first:ml-0 last:mr-0"
+            >
+              <span className="whitespace-nowrap">Ứng tuyển</span>
             </TabsTrigger>
-            <TabsTrigger value="recommendations">
-              Gợi ý ({recommendedJobs.length})
+            <TabsTrigger 
+              value="saved" 
+              className="px-2 py-2 text-xs font-medium rounded data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 mx-0.5 first:ml-0 last:mr-0"
+            >
+              <span className="whitespace-nowrap">Đã lưu</span>
             </TabsTrigger>
-            <TabsTrigger value="contact-response">
-              Phản hồi ({contactMessages.length})
+            <TabsTrigger 
+              value="recommendations" 
+              className="px-2 py-2 text-xs font-medium rounded data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 mx-0.5 first:ml-0 last:mr-0"
+            >
+              <span className="whitespace-nowrap">Gợi ý</span>
             </TabsTrigger>
-            <TabsTrigger value="contact">
-              Liên hệ
+            <TabsTrigger 
+              value="notifications" 
+              className="px-2 py-2 text-xs font-medium rounded data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 mx-0.5 first:ml-0 last:mr-0"
+            >
+              <span className="whitespace-nowrap">Thông báo</span>
+            </TabsTrigger>
+            <TabsTrigger 
+              value="contact-response" 
+              className="px-2 py-2 text-xs font-medium rounded data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 mx-0.5 first:ml-0 last:mr-0"
+            >
+              <span className="whitespace-nowrap">Phản hồi</span>
+            </TabsTrigger>
+            <TabsTrigger 
+              value="contact" 
+              className="px-2 py-2 text-xs font-medium rounded data-[state=active]:bg-background data-[state=active]:shadow-sm flex-1 mx-0.5 first:ml-0 last:mr-0"
+              asChild
+            >
+              <Link to="/contact">
+                <span className="whitespace-nowrap">Liên hệ</span>
+              </Link>
             </TabsTrigger>
           </TabsList>
 
-          {/* Applications Tab */}
-          <TabsContent value="applications" className="mt-6">
+          {/* Overview/Analytics Tab */}
+          <TabsContent value="overview" className="space-y-6">
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.2 }}
-              className="space-y-4"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
             >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <CustomLineChart 
+                  data={analyticsData.applicationStats.map(item => ({
+                    name: item.label,
+                    value: item.value,
+                    color: item.color
+                  }))}
+                  title="Kỹ năng ứng tuyển"
+                  description="Phân bố số lượng ứng tuyển theo kỹ năng"
+                />
+                <CustomPieChart 
+                  data={analyticsData.jobTypeStats}
+                  title="Loại hình công việc"
+                  description="Tỷ lệ các loại hình công việc bạn đã ứng tuyển"
+                />
+              </div>
+              
+              {/* Status Distribution Chart */}
+              <div className="mt-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <BarChart3 className="h-5 w-5" />
+                      Phân bố trạng thái ứng tuyển
+                    </CardTitle>
+                    <CardDescription>
+                      Thống kê tình trạng các đơn ứng tuyển của bạn
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <CustomPieChart 
+                      data={analyticsData.statusDistribution}
+                      title=""
+                      description=""
+                    />
+                  </CardContent>
+                </Card>
+              </div>
+            </motion.div>
+          </TabsContent>
+
+          {/* Applications Tab */}
+          <TabsContent value="applications" className="mt-0">
+            <div className="space-y-4">
               {applications.length === 0 ? (
                 <Card>
                   <CardContent className="pt-12 text-center pb-12">
@@ -403,7 +605,7 @@ export default function UserDashboard() {
                   </CardContent>
                 </Card>
               ) : (
-                applications.map((app, idx) => {
+                applications.map((app) => {
                   const statusConfig_data =
                     statusConfig[
                       app.status as keyof typeof statusConfig
@@ -411,40 +613,36 @@ export default function UserDashboard() {
                   const StatusIcon = statusConfig_data.icon;
 
                   return (
-                    <motion.div
+                    <Card
                       key={app.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.05 }}
+                      className="cursor-pointer hover:shadow-md transition-shadow"
+                      onClick={() => setSelectedApplication(app)}
                     >
-                      <Card
-                        className="cursor-pointer hover:shadow-md transition-shadow"
-                        onClick={() => setSelectedApplication(app)}
-                      >
-                        <CardContent className="pt-6">
-                          <div className="flex items-start justify-between">
-                            <div className="flex gap-4 flex-1">
-                              {app.job.company.logoUrl && (
-                                <img
-                                  src={app.job.company.logoUrl}
-                                  alt={app.job.company.name}
-                                  className="h-12 w-12 rounded object-cover"
-                                />
-                              )}
-                              <div className="flex-1">
-                                <h3 className="font-semibold text-lg">
-                                  {app.job.title}
-                                </h3>
-                                <p className="text-sm text-muted-foreground">
-                                  {app.job.company.name}
-                                </p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  Ứng tuyển:{' '}
-                                  {new Date(app.createdAt).toLocaleDateString(
-                                    'vi-VN'
-                                  )}
-                                </p>
-                              </div>
+                      <CardContent className="p-4">
+                        <div className="flex flex-col gap-4">
+                          <div className="flex gap-3">
+                            {app.job.company.logoUrl && (
+                              <img
+                                src={app.job.company.logoUrl}
+                                alt={app.job.company.name}
+                                className="h-12 w-12 rounded object-cover"
+                              />
+                            )}
+                            <div className="flex-1">
+                              <h3 className="font-semibold text-base">
+                                {app.job.title}
+                              </h3>
+                              <p className="text-sm text-muted-foreground">
+                                {app.job.company.name}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-2">
+                            <div className="flex items-center gap-2">
+                              <Calendar className="h-4 w-4 text-muted-foreground" />
+                              <span className="text-sm text-muted-foreground">
+                                Ứng tuyển: {new Date(app.createdAt).toLocaleDateString('vi-VN')}
+                              </span>
                             </div>
                             <div className="flex items-center gap-2">
                               <Badge className={statusConfig_data.color}>
@@ -452,14 +650,31 @@ export default function UserDashboard() {
                                 {statusConfig_data.label}
                               </Badge>
                             </div>
+                            {app.interviewDate && (
+                              <div className="flex items-center gap-2 mt-2 p-2 bg-purple-50 rounded border border-purple-200">
+                                <Calendar className="h-4 w-4 text-purple-600" />
+                                <span className="text-sm text-purple-700 font-medium">
+                                  📅 Phỏng vấn: {new Date(app.interviewDate).toLocaleString('vi-VN')}
+                                </span>
+                              </div>
+                            )}
+                            {app.feedback && (
+                              <div className="mt-2 p-3 bg-blue-50 rounded border border-blue-200">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <MessageSquare className="h-4 w-4 text-blue-600" />
+                                  <span className="text-xs font-semibold text-blue-700">Phản hồi từ NTD:</span>
+                                </div>
+                                <p className="text-sm text-blue-800 whitespace-pre-line">{app.feedback}</p>
+                              </div>
+                            )}
                           </div>
-                        </CardContent>
-                      </Card>
-                    </motion.div>
+                        </div>
+                      </CardContent>
+                    </Card>
                   );
                 })
               )}
-            </motion.div>
+            </div>
           </TabsContent>
 
           {/* Saved Jobs Tab */}
@@ -488,8 +703,8 @@ export default function UserDashboard() {
                     transition={{ delay: idx * 0.05 }}
                   >
                     <Card>
-                      <CardContent className="pt-6">
-                        <div className="flex items-start justify-between">
+                      <CardContent className="p-5">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                           <div className="flex gap-4 flex-1">
                             {job.company.logoUrl && (
                               <img
@@ -499,13 +714,13 @@ export default function UserDashboard() {
                               />
                             )}
                             <div className="flex-1">
-                              <h3 className="font-semibold text-lg">
+                              <h3 className="font-semibold text-base sm:text-lg">
                                 {job.title}
                               </h3>
                               <p className="text-sm text-muted-foreground">
                                 {job.company.name} • {job.location}
                               </p>
-                              <div className="flex gap-2 mt-2">
+                              <div className="flex flex-wrap gap-2 mt-2">
                                 <Badge variant="outline">{job.type}</Badge>
                                 {job.salaryMin && job.salaryMax && (
                                   <Badge variant="secondary">
@@ -528,7 +743,7 @@ export default function UserDashboard() {
                                 window.open(`/jobs/${job.id}`, '_blank')
                               }
                             >
-                              <ExternalLink className="h-4 w-4" />
+                              <External className="h-4 w-4" />
                             </Button>
                             <Button
                               variant="ghost"
@@ -587,8 +802,8 @@ export default function UserDashboard() {
                     transition={{ delay: idx * 0.05 }}
                   >
                     <Card className="border-l-4 border-l-blue-500 hover:shadow-lg transition-all duration-300">
-                      <CardContent className="pt-6">
-                        <div className="flex items-start justify-between">
+                      <CardContent className="p-5">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                           <div className="flex-1">
                             <div className="flex flex-wrap items-center gap-2 mb-3">
                               <h3 className="font-bold text-lg text-primary">
@@ -615,8 +830,21 @@ export default function UserDashboard() {
                               </p>
                             </div>
                             
+                            <div className="flex flex-wrap items-center justify-between mt-4 pt-4 border-t">
+                              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                <Calendar className="h-3 w-3" />
+                                Gửi: {new Date(message.createdAt).toLocaleString('vi-VN')}
+                              </p>
+                              {!message.response && (
+                                <Badge variant="outline" className="text-orange-600 border-orange-200">
+                                  <Clock className="h-3 w-3 mr-1" />
+                                  Chờ phản hồi
+                                </Badge>
+                              )}
+                            </div>
+                            
                             {message.response && (
-                              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border border-blue-100">
+                              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border border-blue-100 mt-4">
                                 <div className="flex items-center gap-2 mb-2">
                                   <Badge variant="outline" className="bg-white text-blue-700 font-semibold">Phản hồi từ admin</Badge>
                                 </div>
@@ -639,18 +867,91 @@ export default function UserDashboard() {
                                 </div>
                               </div>
                             )}
-                            
-                            <div className="flex flex-wrap items-center justify-between mt-4 pt-4 border-t">
-                              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                <Calendar className="h-3 w-3" />
-                                Gửi: {new Date(message.createdAt).toLocaleString('vi-VN')}
-                              </p>
-                              {!message.response && (
-                                <Badge variant="outline" className="text-orange-600 border-orange-200">
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                ))
+              )}
+            </motion.div>
+          </TabsContent>
+
+          {/* Notifications Tab - Thông báo từ Nhà tuyển dụng */}
+          <TabsContent value="notifications" className="mt-6">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.4 }}
+              className="space-y-4"
+            >
+              {systemMessages.length === 0 ? (
+                <Card className="border-2 border-dashed border-muted-foreground/20">
+                  <CardContent className="pt-12 text-center pb-12">
+                    <div className="mx-auto bg-muted rounded-full p-4 w-16 h-16 flex items-center justify-center mb-4">
+                      <MessageCircle className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                    <h3 className="text-lg font-semibold mb-2">Chưa có thông báo nào</h3>
+                    <p className="text-muted-foreground mb-4">
+                      Bạn sẽ nhận được thông báo khi nhà tuyển dụng cập nhật trạng thái hồ sơ ứng tuyển của bạn
+                    </p>
+                    <Button asChild variant="outline">
+                      <Link to="#applications">
+                        <Briefcase className="h-4 w-4 mr-2" />
+                        Xem hồ sơ ứng tuyển
+                      </Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : (
+                systemMessages.map((message, idx) => (
+                  <motion.div
+                    key={message.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.05 }}
+                  >
+                    <Card className="border-l-4 border-l-purple-500 hover:shadow-lg transition-all duration-300">
+                      <CardContent className="p-5">
+                        <div className="flex flex-col gap-3">
+                          <div className="flex items-start gap-3">
+                            <div className="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center flex-shrink-0">
+                              <MessageSquare className="h-5 w-5 text-purple-600" />
+                            </div>
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-2">
+                                <h3 className="font-bold text-base text-primary">
+                                  Thông báo từ nhà tuyển dụng
+                                </h3>
+                                <Badge variant="outline" className="bg-purple-100 text-purple-700 border-purple-200">
                                   <Clock className="h-3 w-3 mr-1" />
-                                  Chờ phản hồi
+                                  {new Date(message.createdAt).toLocaleString('vi-VN', { 
+                                    hour: '2-digit', 
+                                    minute: '2-digit',
+                                    day: '2-digit',
+                                    month: '2-digit'
+                                  })}
                                 </Badge>
-                              )}
+                              </div>
+                              
+                              <div className="bg-gradient-to-r from-purple-50 to-indigo-50 p-4 rounded-lg border border-purple-100">
+                                <p className="text-sm text-gray-800 leading-relaxed">
+                                  {message.content}
+                                </p>
+                              </div>
+                              
+                              <div className="flex items-center justify-between mt-3 pt-3 border-t">
+                                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                  <Calendar className="h-3 w-3" />
+                                  Gửi: {new Date(message.createdAt).toLocaleString('vi-VN')}
+                                </p>
+                                <Button variant="ghost" size="sm" asChild className="text-purple-600 hover:text-purple-700">
+                                  <Link to="#applications">
+                                    <External className="h-3 w-3 mr-1" />
+                                    Xem hồ sơ
+                                  </Link>
+                                </Button>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -662,114 +963,7 @@ export default function UserDashboard() {
             </motion.div>
           </TabsContent>
 
-          {/* Contact Form Tab */}
-          <TabsContent value="contact" className="mt-6">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.5 }}
-              className="max-w-2xl mx-auto"
-            >
-              <Card>
-                <CardHeader>
-                  <CardTitle>Liên hệ với Admin</CardTitle>
-                  <CardDescription>
-                    Gửi tin nhắn cho quản trị viên nếu bạn cần hỗ trợ
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form 
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const formData = new FormData(e.target as HTMLFormElement);
-                      const data = {
-                        name: formData.get('name') as string,
-                        email: formData.get('email') as string,
-                        subject: formData.get('subject') as string,
-                        message: formData.get('message') as string,
-                      };
-                      
-                      try {
-                        const token = localStorage.getItem('token');
-                        const response = await fetch('/api/contact', {
-                          method: 'POST',
-                          headers: { 
-                            'Content-Type': 'application/json',
-                            Authorization: `Bearer ${token}`
-                          },
-                          body: JSON.stringify(data),
-                        });
-                        
-                        if (response.ok) {
-                          toast.success('Tin nhắn đã được gửi thành công!');
-                          (e.target as HTMLFormElement).reset();
-                        } else {
-                          toast.error('Có lỗi xảy ra khi gửi tin nhắn');
-                        }
-                      } catch (error) {
-                        toast.error('Có lỗi xảy ra khi gửi tin nhắn');
-                        console.error(error);
-                      }
-                    }}
-                    className="space-y-4"
-                  >
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="name" className="block text-sm font-medium mb-1">
-                          Họ và tên
-                        </label>
-                        <Input 
-                          id="name" 
-                          name="name" 
-                          placeholder="Nguyễn Văn A" 
-                          required 
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="email" className="block text-sm font-medium mb-1">
-                          Email
-                        </label>
-                        <Input 
-                          id="email" 
-                          name="email" 
-                          type="email" 
-                          placeholder="email@example.com" 
-                          required 
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label htmlFor="subject" className="block text-sm font-medium mb-1">
-                        Tiêu đề
-                      </label>
-                      <Input 
-                        id="subject" 
-                        name="subject" 
-                        placeholder="Tiêu đề tin nhắn" 
-                        required 
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="message" className="block text-sm font-medium mb-1">
-                        Nội dung
-                      </label>
-                      <Textarea 
-                        id="message" 
-                        name="message" 
-                        placeholder="Nội dung tin nhắn..." 
-                        rows={5} 
-                        required 
-                      />
-                    </div>
-                    <Button type="submit" className="w-full">
-                      <Send className="h-4 w-4 mr-2" />
-                      Gửi tin nhắn
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </TabsContent>
+
         </Tabs>
 
         {/* Application Detail Dialog */}
@@ -819,14 +1013,18 @@ export default function UserDashboard() {
                   </div>
 
                   {selectedApplication.interviewDate && (
-                    <div>
-                      <p className="text-sm text-muted-foreground">
-                        Ngày phỏng vấn
-                      </p>
-                      <p className="mt-1">
+                    <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Calendar className="h-5 w-5 text-purple-600" />
+                        <h4 className="font-semibold text-purple-800">📅 Lịch hẹn phỏng vấn</h4>
+                      </div>
+                      <p className="text-purple-900 font-medium">
                         {new Date(
                           selectedApplication.interviewDate
-                        ).toLocaleDateString('vi-VN')}
+                        ).toLocaleString('vi-VN')}
+                      </p>
+                      <p className="text-sm text-purple-700 mt-2">
+                        Vui lòng chuẩn bị đầy đủ và đến đúng giờ. Nếu có bất kỳ thay đổi nào, nhà tuyển dụng sẽ thông báo sớm.
                       </p>
                     </div>
                   )}
@@ -842,18 +1040,45 @@ export default function UserDashboard() {
                     </div>
                   )}
 
+                  {/* Thêm phần hiển thị phản hồi từ NTD */}
+                  {selectedApplication.feedback && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <ShieldCheck className="h-5 w-5 text-blue-600" />
+                        <h4 className="font-semibold text-blue-800">Phản hồi từ nhà tuyển dụng</h4>
+                      </div>
+                      <p className="text-blue-900 whitespace-pre-wrap">
+                        {selectedApplication.feedback}
+                      </p>
+                    </div>
+                  )}
+
                   <div className="flex gap-2 pt-4">
                     <Button
                       variant="outline"
-                      onClick={() => window.open(
-                        `/jobs/${selectedApplication.job.id}`,
-                        '_blank'
-                      )}
+                      onClick={() => {
+                        // Kiểm tra định dạng ID trước khi mở link
+                        if (selectedApplication?.job?.id) {
+                          // Kiểm tra định dạng CUID (chuỗi ký tự, không phải số đơn giản)
+                          const jobId = selectedApplication.job.id;
+                          if (jobId.length > 10 && jobId.startsWith('c')) {
+                            window.open(
+                              `/jobs/${jobId}`,
+                              '_blank'
+                            );
+                          } else {
+                            toast.error('Định dạng ID công việc không hợp lệ');
+                          }
+                        } else {
+                          toast.error('Không tìm thấy thông tin công việc');
+                        }
+                      }}
+                      disabled={!selectedApplication?.job?.id}
                     >
-                      <ExternalLink className="h-4 w-4 mr-2" />
+                      <External className="h-4 w-4 mr-2" />
                       Xem công việc
                     </Button>
-                    {selectedApplication.status === 'PENDING' && (
+                    {selectedApplication?.status === 'PENDING' && (
                       <Button
                         variant="destructive"
                         onClick={() =>
@@ -865,6 +1090,7 @@ export default function UserDashboard() {
                       </Button>
                     )}
                   </div>
+
                 </div>
               </>
             )}

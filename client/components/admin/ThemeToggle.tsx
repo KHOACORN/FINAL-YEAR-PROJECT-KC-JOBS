@@ -63,10 +63,10 @@ export default function ThemeToggle({ collapsed = false, className }: ThemeToggl
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -10 }}
-                className="relative z-10 flex flex-col"
+                className="relative z-10 flex flex-col min-w-0"
               >
-                <span className="text-left">{themeLabel}</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-left truncate">{themeLabel}</span>
+                <span className="text-xs text-muted-foreground truncate">
                   Switch to {nextTheme}
                 </span>
               </motion.div>

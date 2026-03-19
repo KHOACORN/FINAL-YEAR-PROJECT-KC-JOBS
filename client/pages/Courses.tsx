@@ -14,6 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { Search, Clock, Users, BookOpen, Star, TrendingUp, Award, Filter, Heart, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useTouchFriendly } from "@/hooks/use-touch-friendly";
 
 // Giả lập dữ liệu khóa học
 const MOCK_COURSES = [
@@ -125,6 +127,8 @@ const MOCK_COURSES = [
 
 export default function Courses() {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
+  const touch = useTouchFriendly();
   const [searchTerm, setSearchTerm] = useState("");
   const [filteredCourses, setFilteredCourses] = useState(MOCK_COURSES);
   const [favorites, setFavorites] = useState<Set<number>>(new Set());
@@ -171,14 +175,14 @@ export default function Courses() {
       } else {
         // Fallback for browsers that don't support Web Share API
         await navigator.clipboard.writeText(shareData.url);
-        alert('Link đã được sao chép vào clipboard!');
+        alert(t('course.popup.close', 'Link đã được sao chép vào clipboard!'));
       }
     } catch (err) {
       console.error('Error sharing:', err);
       // Fallback: copy to clipboard
       try {
         await navigator.clipboard.writeText(shareData.url);
-        alert('Link đã được sao chép vào clipboard!');
+        alert(t('course.popup.close', 'Link đã được sao chép vào clipboard!'));
       } catch (copyErr) {
         console.error('Error copying to clipboard:', copyErr);
       }
@@ -199,7 +203,7 @@ export default function Courses() {
             {t("courses.title", "Khóa học nâng cao kỹ năng")}
           </h1>
           <p className="text-muted-foreground mt-2">
-            Nâng cao kỹ năng chuyên môn, mở rộng cơ hội nghề nghiệp
+            {t("feat.courses.desc", "Nâng cao kỹ năng chuyên môn, mở rộng cơ hội nghề nghiệp")}
           </p>
         </motion.div>
         {/* Search Section */}
@@ -224,14 +228,14 @@ export default function Courses() {
               <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                 <Button variant="outline" className="h-12 border-primary/20 bg-gradient-to-r from-primary/10 to-secondary/10">
                   <Filter className="h-4 w-4 mr-2" />
-                  Bộ lọc
+                  {t("courses.search", "Tìm kiếm")}
                 </Button>
               </motion.div>
             </div>
           </form>
         </motion.div>
         {/* Course Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredCourses.length > 0 ? (
             filteredCourses.map((course, index) => (
               <motion.div
@@ -295,7 +299,7 @@ export default function Courses() {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {course.tags.map((tag, index) => (
+                      {course.tags.slice(0, isMobile ? 3 : course.tags.length).map((tag, index) => (
                         <motion.div
                           key={`${tag}-${index}`}
                           whileHover={{ scale: 1.1 }}
@@ -306,51 +310,106 @@ export default function Courses() {
                           </Badge>
                         </motion.div>
                       ))}
+                      {isMobile && course.tags.length > 3 && (
+                        <Badge variant="secondary" className="bg-primary/10 hover:bg-primary/20 transition-colors">
+                          +{course.tags.length - 3}
+                        </Badge>
+                      )}
                     </div>
                   </CardContent>
                   <CardFooter className="flex justify-between border-t pt-4 mt-auto bg-muted/30">
-                    <div>
-                      <div className="font-bold text-lg text-primary">{course.price}</div>
-                      <div className="text-xs text-muted-foreground">Giá ưu đãi</div>
+                    <div className="text-center">
+                      <div className="font-extrabold text-2xl text-primary transform transition-transform hover:scale-105">{course.price}</div>
+                      <div className="text-xs text-muted-foreground mt-1">{t('admin.courses.form.price', 'Discounted Price')}</div>
                     </div>
-                    <div className="flex gap-2">
-                      <motion.div
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                      >
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className={`border-primary/20 ${favorites.has(course.id) ? 'text-primary bg-primary/10' : ''}`}
-                          onClick={() => toggleFavorite(course.id)}
+                    {isMobile ? (
+                      // Mobile layout - vertical stacking for better touch interaction
+                      <div className="w-full space-y-2">
+                        <div className="flex gap-2 justify-end">
+                          <motion.div
+                            whileHover={{ scale: 1.1 }}
+                            whileTap={{ scale: 0.9 }}
+                          >
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              className={`border-primary/20 ${favorites.has(course.id) ? 'text-primary bg-primary/10' : ''}`}
+                              onClick={() => toggleFavorite(course.id)}
+                            >
+                              <Heart className={`h-4 w-4 ${favorites.has(course.id) ? 'fill-current' : ''}`} />
+                            </Button>
+                          </motion.div>
+                          <motion.div
+                            whileHover={{ scale: 1.1 }}
+                            whileTap={{ scale: 0.9 }}
+                          >
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              className="border-primary/20"
+                              onClick={() => handleShare(course)}
+                            >
+                              <Share2 className="h-4 w-4" />
+                            </Button>
+                          </motion.div>
+                        </div>
+                        <motion.div
+                          whileHover={{ scale: 1.05 }}
+                          whileTap={{ scale: 0.95 }}
+                          className="w-full"
                         >
-                          <Heart className={`h-4 w-4 ${favorites.has(course.id) ? 'fill-current' : ''}`} />
-                        </Button>
-                      </motion.div>
-                      <motion.div
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                      >
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="border-primary/20"
-                          onClick={() => handleShare(course)}
+                          <Button 
+                            asChild 
+                            className="group-hover:shadow-lg transition-shadow bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90 text-white w-full min-h-[44px]"
+                            size="sm"
+                          >
+                            <Link to={`/courses/${course.id}`}>
+                              {t('courses.view_all', 'Xem chi tiết khóa học')}
+                            </Link>
+                          </Button>
+                        </motion.div>
+                      </div>
+                    ) : (
+                      // Desktop layout - horizontal arrangement
+                      <div className="flex gap-2">
+                        <motion.div
+                          whileHover={{ scale: 1.1 }}
+                          whileTap={{ scale: 0.9 }}
                         >
-                          <Share2 className="h-4 w-4" />
-                        </Button>
-                      </motion.div>
-                      <motion.div
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                      >
-                        <Button asChild className="group-hover:shadow-lg transition-shadow bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90 text-white" size="sm">
-                          <Link to={`/courses/${course.id}`}>
-                            Xem chi tiết
-                          </Link>
-                        </Button>
-                      </motion.div>
-                    </div>
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            className={`border-primary/20 ${favorites.has(course.id) ? 'text-primary bg-primary/10' : ''}`}
+                            onClick={() => toggleFavorite(course.id)}
+                          >
+                            <Heart className={`h-4 w-4 ${favorites.has(course.id) ? 'fill-current' : ''}`} />
+                          </Button>
+                        </motion.div>
+                        <motion.div
+                          whileHover={{ scale: 1.1 }}
+                          whileTap={{ scale: 0.9 }}
+                        >
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            className="border-primary/20"
+                            onClick={() => handleShare(course)}
+                          >
+                            <Share2 className="h-4 w-4" />
+                          </Button>
+                        </motion.div>
+                        <motion.div
+                          whileHover={{ scale: 1.05 }}
+                          whileTap={{ scale: 0.95 }}
+                        >
+                          <Button asChild className="group-hover:shadow-lg transition-shadow bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90 text-white w-full sm:w-auto min-h-[44px]" size="sm">
+                            <Link to={`/courses/${course.id}`}>
+                              {t('courses.view_all', 'Xem chi tiết khóa học')}
+                            </Link>
+                          </Button>
+                        </motion.div>
+                      </div>
+                    )}
                   </CardFooter>
                 </Card>
               </motion.div>
@@ -367,14 +426,14 @@ export default function Courses() {
                 </div>
                 <h3 className="text-xl font-semibold mb-2">{t("courses.no_results", "Không tìm thấy khóa học phù hợp")}</h3>
                 <p className="text-muted-foreground max-w-md mx-auto">
-                  Hãy thử tìm kiếm với từ khóa khác
+                  {t('courses.no_results', 'Không tìm thấy khóa học phù hợp')}
                 </p>
                 <motion.div
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                 >
                   <Button className="mt-6 bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90 text-white" onClick={() => setSearchTerm("")}>
-                    Xóa bộ lọc
+                    {t('courses.view_all', 'Xem chi tiết khóa học')}
                   </Button>
                 </motion.div>
               </motion.div>

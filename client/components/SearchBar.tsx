@@ -141,7 +141,7 @@ export default function SearchBar() {
         }
       }));
 
-      const skillResults: SearchResult[] = skillsResponse.skills.slice(0, 3).map(skill => ({
+      const skillResults: SearchResult[] = skillsResponse.data.slice(0, 3).map(skill => ({
         id: skill.id,
         title: skill.name,
         type: 'skill',
@@ -227,8 +227,8 @@ export default function SearchBar() {
   };
 
   return (
-    <div ref={searchRef} className="relative w-full max-w-2xl">
-      <div className="relative">
+    <div ref={searchRef} className="relative w-full">
+      <div className="relative max-w-2xl mx-auto">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -238,7 +238,7 @@ export default function SearchBar() {
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => query && setIsOpen(true)}
             placeholder={t("search.placeholder", "Tìm kiếm công việc, công ty, kỹ năng...")}
-            className="w-full rounded-lg border border-input bg-background pl-10 pr-10 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-foreground dark:placeholder:text-slate-400"
+            className="w-full rounded-lg border border-input bg-background pl-10 pr-10 py-3 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-foreground dark:placeholder:text-slate-400"
           />
           {query && (
             <Button

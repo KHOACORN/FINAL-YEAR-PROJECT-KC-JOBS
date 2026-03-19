@@ -7,12 +7,13 @@ import { z } from "zod";
 
 const jobSchema = z.object({
   title: z.string().min(3),
-  description: z.string().min(10),
-  location: z.string().min(2),
+  description: z.string().optional(),
+  location: z.string().optional(),
   type: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "REMOTE"]),
   experienceLevel: z.enum(["ENTRY", "JUNIOR", "MID", "SENIOR", "LEAD", "EXECUTIVE"]).default("MID"),
   salaryMin: z.number().optional(),
   salaryMax: z.number().optional(),
+  imageUrl: z.string().optional(), // Add imageUrl field for job-specific image
   deadline: z.string().datetime().optional(),
   industryId: z.string().optional(),
   skills: z.array(z.string()).optional(),
@@ -42,18 +43,56 @@ export const getJobs: RequestHandler = async (req, res) => {
     // Build filter conditions
     const where: any = { isActive: true };
     
-    // Add employer filtering
+    // CRITICAL: Add employer filtering - MUST filter by user's companies
     const user = (req as any).user;
-    if (user?.role === 'EMPLOYER') {
-      // For employers, only show jobs from their companies
+    console.log('[DEBUG] getJobs - User:', user ? { userId: user.userId, role: user.role } : 'No user');
+    console.log('[DEBUG] getJobs - Request query:', req.query);
+    
+    if (user && user?.role === 'EMPLOYER') {
+      console.log('[DEBUG] getJobs - Employer detected, filtering by companies...');
+      // For employers, ONLY show jobs from their companies
       const userCompanies = await prisma.userCompany.findMany({
         where: { userId: user.userId },
         select: { companyId: true }
       });
       
+      console.log('[DEBUG] getJobs - User companies count:', userCompanies.length);
       const companyIds = userCompanies.map(uc => uc.companyId);
+      console.log('[DEBUG] getJobs - Company IDs:', companyIds);
+      
+      // If employer has no companies, return empty array
+      if (companyIds.length === 0) {
+        console.log('[DEBUG] getJobs - Employer has no companies, returning empty. This is expected for new employers who haven\'t created a company yet.');
+        return res.json({
+          jobs: [],
+          pagination: {
+            total: 0,
+            page: pageNum,
+            limit: limitNum,
+            totalPages: 0,
+          },
+        });
+      }
+      
       where.companyId = { in: companyIds };
+      console.log('[DEBUG] getJobs - Filtering by company IDs:', companyIds);
+    } else if (user && user?.role !== 'ADMIN') {
+      // For non-employer, non-admin users (CANDIDATE, GUEST), return empty
+      // They should not see this management endpoint
+      console.log('[DEBUG] getJobs - Non-employer user (role: ' + user?.role + '), returning empty');
+      return res.json({
+        jobs: [],
+        pagination: {
+          total: 0,
+          page: pageNum,
+          limit: limitNum,
+          totalPages: 0,
+        },
+      });
+    } else {
+      console.log('[DEBUG] getJobs - No user or ADMIN, showing all active jobs');
     }
+    // If no user (public access), show all active jobs (for public job board)
     
     if (title) where.title = { contains: title as string };
     if (location) where.location = { contains: location as string };
@@ -257,13 +296,14 @@ export const createJob: RequestHandler = async (req, res) => {
       });
     }
 
-    const { skills, industryId, deadline, company: companyName, ...jobData } = parsed.data;
+    const { skills, industryId, deadline, company: companyName, imageUrl, ...jobData } = parsed.data;
     // companyId is now handled differently in the new schema
 
     console.log('💾 [CREATE JOB] Creating job with data:', {
       title: jobData.title,
       location: jobData.location,
       type: jobData.type,
+      imageUrl: imageUrl, // Log imageUrl if present
       companyId,
     });
 
@@ -277,6 +317,7 @@ export const createJob: RequestHandler = async (req, res) => {
         experienceLevel: jobData.experienceLevel,
         salaryMin: jobData.salaryMin ?? null,
         salaryMax: jobData.salaryMax ?? null,
+        imageUrl: imageUrl ?? null, // Add imageUrl to the job data
         companyId,
         industryId: industryId ?? null,
         deadline: deadline ? new Date(deadline) : null,
@@ -370,7 +411,7 @@ export const updateJob: RequestHandler = async (req, res) => {
       return res.status(400).json({ error: parsed.error.flatten() });
     }
 
-    const { skills, industryId, deadline, company: companyName, ...jobData } = parsed.data;
+    const { skills, industryId, deadline, company: companyName, imageUrl, ...jobData } = parsed.data;
 
     // Build update data object - Handle optional fields properly
     const updateData: any = { ...jobData };
@@ -383,6 +424,11 @@ export const updateJob: RequestHandler = async (req, res) => {
     // Only add deadline if it's explicitly provided
     if (deadline !== undefined) {
       updateData.deadline = deadline ? new Date(deadline) : null;
+    }
+    
+    // Only add imageUrl if it's explicitly provided
+    if (imageUrl !== undefined) {
+      updateData.imageUrl = imageUrl ?? null;
     }
 
     // Update job
@@ -471,3 +517,130 @@ export const deleteJob: RequestHandler = async (req, res) => {
     return res.status(500).json({ error: 'Failed to delete job' });
   }
 };
+
+// Get suggested candidates for a job (new function for AI-based matching)
+export async function getSuggestedCandidates(req: Request, res: Response) {
+  try {
+    const user = (req as any).user;
+    const userId = user?.userId;
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    
+    // Check if user is employer
+    if (user.role !== 'EMPLOYER' && user.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Only employers can get candidate suggestions' });
+    }
+    
+    const { id: jobId } = req.params;
+    
+    // Validate input
+    if (!jobId) {
+      return res.status(400).json({ error: 'Job ID is required' });
+    }
+    
+    // Find the job
+    const job = await prisma.job.findUnique({
+      where: { id: jobId },
+      include: {
+        skills: {
+          include: {
+            skill: true,
+          },
+        },
+        company: true,
+      },
+    });
+    
+    if (!job) {
+      return res.status(404).json({ error: 'Job not found' });
+    }
+    
+    // Check if employer owns this job
+    const userRecord = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { userCompanies: true },
+    });
+    
+    const companyIds = userRecord?.userCompanies?.map(uc => uc.companyId) || [];
+    if (!companyIds.includes(job.companyId)) {
+      return res.status(403).json({ error: 'Not authorized to access this job' });
+    }
+    
+    // Get all candidates with their skills
+    const candidates = await prisma.user.findMany({
+      where: { 
+        role: 'CANDIDATE',
+        isActive: true,
+      },
+      include: {
+        userSkills: {
+          include: {
+            skill: true,
+          },
+        },
+        _count: {
+          select: {
+            applications: true,
+          },
+        },
+      },
+    });
+    
+    // Calculate match scores for each candidate
+    const candidatesWithScores = candidates.map(candidate => {
+      // Calculate skill match score (0-100)
+      let skillMatchScore = 0;
+      if (job.skills.length > 0) {
+        const matchingSkills = job.skills.filter(jobSkill => 
+          candidate.userSkills.some(userSkill => userSkill.skillId === jobSkill.skillId)
+        );
+        skillMatchScore = (matchingSkills.length / job.skills.length) * 100;
+      }
+      
+      // Calculate experience relevance (simplified)
+      let experienceScore = 0;
+      if (candidate.experience) {
+        // Try to extract years from experience string
+        const experienceMatch = candidate.experience.match(/(\d+)/);
+        if (experienceMatch) {
+          const years = parseInt(experienceMatch[1]);
+          // Assume 5+ years is perfect match, scale accordingly
+          experienceScore = Math.min((years / 5) * 100, 100);
+        }
+      }
+      
+      // Overall match score (weighted)
+      const matchScore = Math.round((skillMatchScore * 0.7) + (experienceScore * 0.3));
+      
+      return {
+        id: candidate.id,
+        name: candidate.name,
+        title: candidate.title || 'Chưa cập nhật',
+        location: candidate.address || 'Chưa cập nhật',
+        experience: candidate.experience || 'Chưa cập nhật',
+        education: candidate.education || 'Chưa cập nhật',
+        avatarUrl: candidate.avatarUrl,
+        bio: candidate.bio || '',
+        email: candidate.email,
+        phone: candidate.phone,
+        skills: candidate.userSkills.map(us => us.skill.name),
+        applicationsCount: candidate._count.applications,
+        matchScore,
+      };
+    });
+    
+    // Sort by match score descending and take top 10
+    const sortedCandidates = candidatesWithScores
+      .sort((a, b) => b.matchScore - a.matchScore)
+      .slice(0, 10);
+    
+    res.json({
+      success: true,
+      candidates: sortedCandidates,
+    });
+  } catch (error) {
+    console.error('Get suggested candidates error:', error);
+    res.status(500).json({ error: 'Failed to get candidate suggestions' });
+  }
+}

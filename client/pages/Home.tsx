@@ -1,991 +1,1371 @@
 import { Button } from "@/components/ui/button";
-import { useTranslation } from "react-i18next";
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import {
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { motion } from "framer-motion";
+import { 
+  Search, 
+  MapPin, 
+  Briefcase, 
+  Users, 
+  TrendingUp, 
+  Award, 
+  Monitor, 
+  Server, 
+  Smartphone, 
+  Database, 
+  Network, 
+  Shield, 
+  Cpu, 
+  Cloud,
+  Code,
+  Layers,
+  Terminal,
+  BarChart as BarChartIcon,
+  BarChart3,
+  Wrench,
+  GitBranch,
   FileUp,
-  MapPin,
   Sparkles,
   BadgeCheck,
-  Users,
   BookOpen,
-  Briefcase,
+  Mail,
+  Phone,
   Upload,
+  Zap,
+  Heart,
+  Star,
+  Globe,
+  Building2,
+  GraduationCap,
+  User,
+  MessageCircle,
   X,
+  Camera,
+  XCircle
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { Link, useNavigate } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import BrandStrip from "@/components/BrandStrip";
-import CourseRecommendationPopup from "@/components/CourseRecommendationPopup";
+import BarChart from "@/components/BarChart";
 import SearchBar from "@/components/SearchBar";
-import LocationSearchBar from "@/components/LocationSearchBar";
-import backgroundImg from '/Images/background.jpg';
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import CourseRecommendationPopup from "@/components/CourseRecommendationPopup";
+import RobotAnimation from "@/components/RobotAnimation";
+import { ChatBox } from "@/components/ChatBox";
+import { useAuth } from "@/components/AuthProvider";
+import { useChatNotifications } from "@/hooks/useChatNotifications";
+import { useDraggable } from "@/hooks/useDraggable";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useTranslation } from "react-i18next";
 
-export default function Index() {
-  const { t, i18n } = useTranslation();
-  const locale = i18n.language;
-  const navigate = useNavigate();
-  const [keyword, setKeyword] = useState(""); // Giữ lại để tương thích với location search
-  const [location, setLocation] = useState("");
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const fileRef = useRef<HTMLInputElement | null>(null);
+const stats = [
+  {
+    icon: Users,
+    iconColor: "text-blue-500",
+    bgColor: "bg-blue-500/10",
+    color: "bg-gradient-to-r from-blue-500 to-blue-600",
+    value: "120k",
+    labelKey: "home.stats.users",
+  },
+  {
+    icon: Briefcase,
+    iconColor: "text-purple-500",
+    bgColor: "bg-purple-500/10",
+    color: "bg-gradient-to-r from-purple-500 to-purple-600",
+    value: "45k",
+    labelKey: "home.stats.jobs",
+  },
+  {
+    icon: TrendingUp,
+    iconColor: "text-green-500",
+    bgColor: "bg-green-500/10",
+    color: "bg-gradient-to-r from-green-500 to-green-600",
+    value: "1.2M",
+    labelKey: "home.stats.applications",
+  },
+  {
+    icon: Award,
+    iconColor: "text-yellow-500",
+    bgColor: "bg-yellow-500/10",
+    color: "bg-gradient-to-r from-yellow-500 to-yellow-600",
+    value: "98%",
+    labelKey: "home.stats.success_rate",
+  },
+];
+
+export default function Home() {
+  const { t } = useTranslation();
+  const [locationImages, setLocationImages] = useState<Record<string, string>>(() => {
+    const saved = localStorage.getItem('locationImages');
+    const parsed = saved ? JSON.parse(saved) : {};
+    
+    const defaultImages: Record<string, string> = {
+      "Hà Nội": "/Images/HN.jpg",
+      "TP.HCM": "/Images/Viet.jpg",
+      "Đà Nẵng": "/Images/DN.jpg",
+      "Hải Phòng": "/Images/HP.jpg",
+      "Cần Thơ": "/Images/CT.jpg",
+      "Bình Dương": "/Images/BD.jpg",
+      "Đồng Nai": "/Images/DNI.jpg",
+      "Khánh Hòa": "/Images/KH.jpg",
+      "Bà Rịa - Vũng Tàu": "/Images/VT.jpg",
+      "Hưng Yên": "/Images/HY.jpg"
+    };
+    
+    return { ...defaultImages, ...parsed };
+  });
   
-  // State for job images from localStorage
-  const [jobImages, setJobImages] = useState({
-    1: null as string | null,
-    2: null as string | null,
-    3: null as string | null,
-  });
-
-  // State for hero gallery images from localStorage
-  const [heroGalleryImages, setHeroGalleryImages] = useState({
-    1: null as string | null,
-    2: null as string | null,
-    3: null as string | null,
-  });
-
-  const heroImageRefs = useRef<Record<number, HTMLInputElement | null>>({});
-
+  // Array of 15 vibrant color combinations
+  const colorCombinations = [
+    'from-red-500 to-orange-500',
+    'from-orange-500 to-amber-500',
+    'from-amber-500 to-yellow-500',
+    'from-yellow-500 to-lime-500',
+    'from-lime-500 to-green-500',
+    'from-green-500 to-emerald-500',
+    'from-emerald-500 to-teal-500',
+    'from-teal-500 to-cyan-500',
+    'from-cyan-500 to-sky-500',
+    'from-sky-500 to-blue-500',
+    'from-blue-500 to-indigo-500',
+    'from-indigo-500 to-violet-500',
+    'from-violet-500 to-purple-500',
+    'from-purple-500 to-fuchsia-500',
+    'from-fuchsia-500 to-pink-500'
+  ];
+  
+  const getImageUrl = (locationName: string) => {
+    const imageUrl = locationImages[locationName];
+    return imageUrl || "";
+  };
+  
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const navigate = useNavigate();
+  const { user, token } = useAuth();
+  
+  // State for chat visibility
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  
+  // Use chat notifications hook
+  const { unreadMessages, resetUnreadCount } = useChatNotifications();
+  
+  // Check if device is mobile
+  const isMobile = useIsMobile();
+  
+  // State for fade-in effect instead of typewriter
+  const [isVisible, setIsVisible] = useState(false);
+  
+  // Trigger fade-in effect on component mount
   useEffect(() => {
-    // Load images from localStorage on mount
-    setJobImages({
-      1: localStorage.getItem("jobImage_1"),
-      2: localStorage.getItem("jobImage_2"),
-      3: localStorage.getItem("jobImage_3"),
-    });
+    const timer = setTimeout(() => {
+      setIsVisible(true);
+    }, 200);
     
-    // Load hero gallery images from localStorage
-    setHeroGalleryImages({
-      1: localStorage.getItem("heroGalleryImage_1"),
-      2: localStorage.getItem("heroGalleryImage_2"),
-      3: localStorage.getItem("heroGalleryImage_3"),
-    });
-    
-    // Initialize sample jobs and candidates data for popular locations
-    initializeSampleData();
+    return () => clearTimeout(timer);
   }, []);
-
-  const initializeSampleData = () => {
-    // Sample jobs data for popular locations
-    const sampleJobs = [
-      // Hà Nội
-      {
-        id: '1',
-        title: 'Senior Frontend Developer',
-        company: 'TechCorp Hà Nội',
-        location: 'Hà Nội',
-        salary: '25-35 triệu',
-        skills: ['React', 'JavaScript', 'CSS']
-      },
-      {
-        id: '2',
-        title: 'Data Engineer',
-        company: 'Analytics HN',
-        location: 'Hà Nội',
-        salary: '22-30 triệu',
-        skills: ['Python', 'SQL', 'Spark']
-      },
-      // Hồ Chí Minh
-      {
-        id: '3',
-        title: 'Backend Engineer',
-        company: 'Startup HCM',
-        location: 'Hồ Chí Minh',
-        salary: '20-30 triệu',
-        skills: ['Node.js', 'MongoDB', 'AWS']
-      },
-      {
-        id: '4',
-        title: 'Product Manager',
-        company: 'Fintech SG',
-        location: 'Hồ Chí Minh',
-        salary: '28-38 triệu',
-        skills: ['Agile', 'Product Strategy', 'Analytics']
-      },
-      // Đà Nẵng
-      {
-        id: '5',
-        title: 'UX/UI Designer',
-        company: 'Design Studio Đà Nẵng',
-        location: 'Đà Nẵng',
-        salary: '18-25 triệu',
-        skills: ['Figma', 'Adobe XD', 'Prototyping']
-      },
-      {
-        id: '6',
-        title: 'Mobile Developer',
-        company: 'AppWorks DN',
-        location: 'Đà Nẵng',
-        salary: '20-28 triệu',
-        skills: ['React Native', 'Flutter', 'iOS', 'Android']
-      },
-      // Cần Thơ
-      {
-        id: '7',
-        title: 'Data Analyst',
-        company: 'Finance Cần Thơ',
-        location: 'Cần Thơ',
-        salary: '15-22 triệu',
-        skills: ['Python', 'SQL', 'Tableau']
-      },
-      // Hải Phòng
-      {
-        id: '8',
-        title: 'Marketing Manager',
-        company: 'E-commerce Hải Phòng',
-        location: 'Hải Phòng',
-        salary: '20-28 triệu',
-        skills: ['SEO', 'Google Ads', 'Social Media']
-      }
-    ];
-    
-    // Sample candidates data for popular locations
-    const sampleCandidates = [
-      // Hà Nội
-      {
-        id: '101',
-        name: 'Nguyễn Văn An',
-        title: 'Fullstack Developer',
-        location: 'Hà Nội',
-        skills: ['React', 'Node.js', 'MongoDB']
-      },
-      {
-        id: '102',
-        name: 'Trần Thị Hoa',
-        title: 'Data Scientist',
-        location: 'Hà Nội',
-        skills: ['Python', 'Machine Learning', 'TensorFlow']
-      },
-      // Hồ Chí Minh
-      {
-        id: '103',
-        name: 'Trần Thị Bình',
-        title: 'Product Designer',
-        location: 'Hồ Chí Minh',
-        skills: ['Figma', 'UI/UX', 'Prototyping']
-      },
-      {
-        id: '104',
-        name: 'Lê Văn Nam',
-        title: 'DevOps Engineer',
-        location: 'Hồ Chí Minh',
-        skills: ['Docker', 'Kubernetes', 'AWS']
-      },
-      // Đà Nẵng
-      {
-        id: '105',
-        name: 'Lê Văn Cường',
-        title: 'DevOps Engineer',
-        location: 'Đà Nẵng',
-        skills: ['Docker', 'Kubernetes', 'AWS']
-      },
-      {
-        id: '106',
-        name: 'Phạm Thị Mai',
-        title: 'Frontend Developer',
-        location: 'Đà Nẵng',
-        skills: ['Vue.js', 'CSS', 'Tailwind']
-      },
-      // Cần Thơ
-      {
-        id: '107',
-        name: 'Phạm Thị Dung',
-        title: 'Data Scientist',
-        location: 'Cần Thơ',
-        skills: ['Python', 'Machine Learning', 'TensorFlow']
-      },
-      // Hải Phòng
-      {
-        id: '108',
-        name: 'Hoàng Văn Em',
-        title: 'Digital Marketer',
-        location: 'Hải Phòng',
-        skills: ['Facebook Ads', 'Google Analytics', 'Content Marketing']
-      }
-    ];
-    
-    // Store in localStorage if not already exists
-    if (!localStorage.getItem('sampleJobs')) {
-      localStorage.setItem('sampleJobs', JSON.stringify(sampleJobs));
-      console.log('Sample jobs initialized:', sampleJobs);
-    }
-    
-    if (!localStorage.getItem('sampleCandidates')) {
-      localStorage.setItem('sampleCandidates', JSON.stringify(sampleCandidates));
-      console.log('Sample candidates initialized:', sampleCandidates);
-    }
-    
-    console.log('Sample jobs from localStorage:', localStorage.getItem('sampleJobs'));
-    console.log('Sample candidates from localStorage:', localStorage.getItem('sampleCandidates'));
-  };
-
+  
+  // Color cycling effect (kept for the gradient color transitions)
+  const [currentColorIndex, setCurrentColorIndex] = useState(0);
+  
+  // Cycle through colors smoothly with brightening effect
   useEffect(() => {
-    // Initialize sample jobs and candidates data for popular locations
-    initializeSampleData();
-  }, []);
-
-  const onSearch = (e?: React.FormEvent) => {
-    e?.preventDefault();
-    // SearchBar sẽ xử lý tìm kiếm công việc, ở đây chỉ xử lý location
-    if (location) {
-      navigate(`/jobs?l=${encodeURIComponent(location)}`);
-    }
-  };
-
-  const onUpload = () => fileRef.current?.click();
-
-  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    // Demo only: In a real app we would upload and analyze CV
-    toast.success(t("file.upload_success", { fileName: file.name }));
-  };
-
-  const CompanyLogo = ({ jobId, company }: { jobId: number; company: string }) => {
-    // Load company image from localStorage using company name as key
-    const [companyImage, setCompanyImage] = useState<string | null>(null);
+    const interval = setInterval(() => {
+      setCurrentColorIndex(prevIndex => (prevIndex + 1) % colorCombinations.length);
+    }, 2000); // Change color every 2 seconds
     
-    useEffect(() => {
-      // Use company name as the key for localStorage since it's static
-      const storedImage = localStorage.getItem(`companyImage_${company}`);
-      if (storedImage) {
-        setCompanyImage(storedImage);
-      }
-    }, [company]);
-
-    const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      if (file) {
-        if (file.size > 2 * 1024 * 1024) { // 2MB limit
-          toast.error("Kích thước file không được vượt quá 2MB!");
-          return;
+    return () => clearInterval(interval);
+  }, []);
+  
+  // Brighten effect before color change
+  const [isBrightening, setIsBrightening] = useState(false);
+  
+  // Galaxy intensity effect for nebula animations
+  const [galaxyIntensity, setGalaxyIntensity] = useState(30);
+  
+  useEffect(() => {
+    const brightenTimer = setTimeout(() => {
+      setIsBrightening(true);
+      
+      // Reset brightness after a short delay
+      const resetTimer = setTimeout(() => {
+        setIsBrightening(false);
+      }, 300);
+      
+      return () => clearTimeout(resetTimer);
+    }, 1700); // Start brightening 300ms before color change
+    
+    return () => clearTimeout(brightenTimer);
+  }, [currentColorIndex]);
+  
+  // Animate galaxy intensity
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setGalaxyIntensity(prev => {
+        // Oscillate between 20 and 60 for a pulsing effect
+        if (prev >= 60) return 20;
+        return prev + 1;
+      });
+    }, 100);
+    
+    return () => clearInterval(interval);
+  }, []);
+  
+  // Spray paint effect state
+  const [sprayProgress, setSprayProgress] = useState(0);
+  
+  // Trigger spray effect before color change
+  useEffect(() => {
+    const sprayTimer = setTimeout(() => {
+      // Animate spray progress from 0 to 100
+      let progress = 0;
+      const interval = setInterval(() => {
+        progress += 5;
+        setSprayProgress(progress);
+        if (progress >= 100) {
+          clearInterval(interval);
+          
+          // Reset spray after animation completes
+          const resetTimer = setTimeout(() => {
+            setSprayProgress(0);
+          }, 300);
+          
+          return () => clearTimeout(resetTimer);
         }
+      }, 30); // Update every 30ms for smooth animation
+    }, 1600); // Start spray 400ms before color change
+    
+    return () => clearTimeout(sprayTimer);
+  }, [currentColorIndex]);
+  
+  // Use draggable hook for chat button with initial position at bottom right
+  const { position, isDragging, elementRef, handleMouseDown, handleTouchStart } = useDraggable({
+    initialPosition: { x: window.innerWidth - (isMobile ? 80 : 100), y: window.innerHeight - (isMobile ? 80 : 100) }
+  });
+  
+  // Reset unread count when chat is opened
+  useEffect(() => {
+    if (isChatOpen) {
+      resetUnreadCount();
+    }
+  }, [isChatOpen, resetUnreadCount]);
 
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const result = e.target?.result as string;
-          // Update state
-          setCompanyImage(result);
-          // Save to localStorage using company name as key
-          localStorage.setItem(`companyImage_${company}`, result);
-          toast.success(`Ảnh đã được cập nhật cho ${company}!`);
-        };
-        reader.readAsDataURL(file);
-      }
-    };
-
-    const removeImage = () => {
-      setCompanyImage(null);
-      // Remove from localStorage using company name as key
-      localStorage.removeItem(`companyImage_${company}`);
-      toast.success(`Ảnh đã được xóa khỏi ${company}!`);
-    };
-
-    return (
-      <div className="relative group">
-        <Avatar className="h-12 w-12 cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all border border-slate-200/50 dark:border-slate-700">
-          <AvatarImage src={companyImage || undefined} alt={`${company} logo`} />
-          <AvatarFallback className="bg-primary/10 text-primary font-semibold border border-slate-200/50 dark:border-slate-700">
-            {company.charAt(0).toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
-        
-        {/* Upload button - appears on hover */}
-        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-          <label 
-            className="cursor-pointer bg-black/50 rounded-full p-1"
-            aria-label={`Upload image for ${company}`}
-          >
-            <Upload className="h-4 w-4 text-white" />
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleImageUpload}
-              aria-label={`Upload image for ${company}`}
-            />
-          </label>
-        </div>
-      </div>
-    );
-  };
-
-  const handleHeroImageUpload = (imageId: number, event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleLocationImageUpload = (locationName: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error("Kích thước file không được vượt quá 5MB!");
+      if (file.size > 2 * 1024 * 1024) {
+        toast.error(t("home.provinces.upload_error"));
         return;
       }
 
       const reader = new FileReader();
       reader.onload = (e) => {
         const result = e.target?.result as string;
-        setHeroGalleryImages(prev => ({
-          ...prev,
-          [imageId]: result
-        }));
-        localStorage.setItem(`heroGalleryImage_${imageId}`, result);
-        toast.success(`Ảnh ${imageId} đã được cập nhật!`);
+        const newLocationImages = {
+          ...locationImages,
+          [locationName]: result
+        };
+        setLocationImages(newLocationImages);
+        localStorage.setItem('locationImages', JSON.stringify(newLocationImages));
+        toast.success(t("home.provinces.upload_success", { location: locationName }));
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const removeHeroImage = (imageId: number) => {
-    setHeroGalleryImages(prev => ({
-      ...prev,
-      [imageId]: null
-    }));
-    localStorage.removeItem(`heroGalleryImage_${imageId}`);
-    toast.success(`Ảnh ${imageId} đã được xóa!`);
-  };
-
-  const HeroGalleryImage = ({ imageId, isFullWidth = false }: { imageId: number; isFullWidth?: boolean }) => {
-    const image = heroGalleryImages[imageId as keyof typeof heroGalleryImages];
-    
-    // Get sample data for this image
-    let sampleJobs = [];
-    let sampleCandidates = [];
-    
-    try {
-      const jobsData = localStorage.getItem('sampleJobs');
-      const candidatesData = localStorage.getItem('sampleCandidates');
-      
-      sampleJobs = jobsData ? JSON.parse(jobsData) : [];
-      sampleCandidates = candidatesData ? JSON.parse(candidatesData) : [];
-      
-      console.log(`Image ${imageId} - Jobs data:`, jobsData);
-      console.log(`Image ${imageId} - Candidates data:`, candidatesData);
-    } catch (error) {
-      console.error('Error parsing sample data:', error);
-      sampleJobs = [];
-      sampleCandidates = [];
-    }
-    
-    // Assign location based on imageId
-    const locations = ['Hà Nội', 'Hồ Chí Minh', 'Đà Nẵng', 'Cần Thơ', 'Hải Phòng'];
-    const locationIndex = (imageId - 1) % locations.length;
-    const location = locations[locationIndex];
-    
-    console.log(`Image ${imageId} - Location:`, location);
-    
-    // Filter jobs and candidates for this location
-    const jobsForLocation = sampleJobs.filter((job: any) => job.location === location);
-    const candidatesForLocation = sampleCandidates.filter((candidate: any) => candidate.location === location);
-    
-    console.log(`Image ${imageId} - Jobs for location:`, jobsForLocation);
-    console.log(`Image ${imageId} - Candidates for location:`, candidatesForLocation);
-    
-    return (
-      <motion.div
-        whileHover={{ y: -8 }}
-        className={`rounded-2xl border border-slate-200/50 bg-white/80 backdrop-blur-sm overflow-hidden ${isFullWidth ? "col-span-2" : ""} group relative shadow-xl hover:shadow-2xl transition-all duration-300 dark:border-slate-700 dark:bg-slate-50/5`}
-      >
-        {image ? (
-          <div className="relative h-48 overflow-hidden">
-            <motion.img
-              whileHover={{ scale: 1.05 }}
-              transition={{ duration: 0.3 }}
-              src={image}
-              alt={`Hero gallery image ${imageId}`}
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-            <button
-              onClick={() => removeHeroImage(imageId)}
-              className="absolute -top-3 -right-3 bg-red-500 rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 transform hover:scale-110"
-              title={`Remove image ${imageId}`}
-              aria-label={`Remove image ${imageId}`}
-            >
-              <X size={18} className="text-white" />
-            </button>
-          </div>
-        ) : (
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => heroImageRefs.current[imageId]?.click()}
-            className="w-full h-48 flex items-center justify-center bg-gradient-to-br from-blue-500/10 via-slate-100/10 to-purple-500/10 hover:from-blue-500/20 hover:via-slate-100/20 hover:to-purple-500/20 transition-all cursor-pointer border border-dashed border-slate-300 hover:border-slate-400 dark:border-slate-600 dark:hover:border-slate-500 rounded-xl"
-            title={`Upload image ${imageId}`}
-            aria-label={`Upload image ${imageId}`}
-          >
-            <div className="text-center p-4">
-              <motion.div
-                animate={{ y: [0, -6, 0] }}
-                transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-              >
-                <Upload size={28} className="text-blue-500 mx-auto mb-3" />
-              </motion.div>
-              <h3 className="text-lg font-bold text-foreground mb-2">{location}</h3>
-              <div className="text-sm text-muted-foreground space-y-1">
-                <p className="font-medium">{jobsForLocation.length} việc làm</p>
-                <p className="font-medium">{candidatesForLocation.length} ứng viên</p>
-              </div>
-              <p className="text-xs text-slate-400 mt-3">Click để upload ảnh</p>
-            </div>
-          </motion.button>
-        )}
-        <input
-          ref={(el) => {
-            if (el) heroImageRefs.current[imageId] = el;
-          }}
-          type="file"
-          accept="image/*"
-          onChange={(e) => handleHeroImageUpload(imageId, e)}
-          className="hidden"
-          aria-label={`File input for hero image ${imageId}`}
-        />
-      </motion.div>
-    );
+  const removeLocationImage = (locationName: string) => {
+    const newLocationImages = {
+      ...locationImages,
+      [locationName]: ""
+    };
+    setLocationImages(newLocationImages);
+    localStorage.setItem('locationImages', JSON.stringify(newLocationImages));
+    toast.success(t("home.provinces.remove_success", { location: locationName }));
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Hero */}
-      <section className="relative">
-        {/* Background với overlay gradient cho dark/light mode */}
-        <div className="absolute inset-0 -z-10 overflow-hidden">
-          {/* Background Image */}
-            <img
-             src="/Images/background.jpg"
-             alt="Workspace background"
-             className="h-full w-full object-cover opacity-20"
-            />
+    <div className="relative">
+      <CourseRecommendationPopup />
+      <RobotAnimation />
       
-          {/* Gradient overlay - Enhanced for better contrast */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/80 to-white/90 dark:from-background/90 dark:via-background/80 dark:to-background/90" />
+      {/* Hero Section with Unique Background */}
+      <section className="relative py-20 md:py-32 overflow-hidden bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
+        {/* Dynamic animated background elements */}
+        <div className="absolute inset-0 -z-10 overflow-hidden">
+          {/* Galaxy background with stars and nebulae */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-blue-900/10 via-purple-900/5 to-black/5 dark:from-blue-900/20 dark:via-purple-900/10 dark:to-black/20"></div>
           
-          {/* Decorative gradient blob - More vibrant */}
-          <div className="pointer-events-none absolute -top-40 left-1/2 h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-br from-primary/30 via-accent/30 to-transparent blur-3xl" />
+          {/* Twinkling stars */}
+          <div className="absolute inset-0">
+            {[...Array(100)].map((_, i) => (
+              <motion.div
+                key={i}
+                className="absolute rounded-full bg-white"
+                style={{
+                  top: `${Math.random() * 100}%`,
+                  left: `${Math.random() * 100}%`,
+                  width: `${Math.random() * 3 + 1}px`,
+                  height: `${Math.random() * 3 + 1}px`,
+                  opacity: Math.random() * 0.8 + 0.2,
+                }}
+                animate={{
+                  opacity: [0.2, 1, 0.2],
+                  scale: [1, 1.5, 1],
+                }}
+                transition={{
+                  duration: Math.random() * 3 + 2,
+                  repeat: Infinity,
+                  delay: Math.random() * 2,
+                }}
+              />
+            ))}
+          </div>
+          
+          {/* Galaxy core nebula */}
+          <motion.div 
+            className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-gradient-to-r from-purple-500/20 via-blue-500/20 to-indigo-500/20 blur-3xl"
+            animate={{ 
+              scale: [1, 1.1, 1],
+              rotate: [0, 90, 180, 270, 360],
+            }}
+            transition={{ 
+              duration: 30,
+              repeat: Infinity,
+              ease: "linear"
+            }}
+          />
+          
+          {/* Additional nebula effects */}
+          <motion.div 
+            className="absolute top-1/4 left-1/4 w-64 h-64 rounded-full bg-gradient-to-r from-amber-400/20 to-orange-500/20 blur-3xl"
+            animate={{ 
+              scale: [1, 1.2, 1],
+              x: [-50, 50, -50],
+            }}
+            transition={{ 
+              duration: 15,
+              repeat: Infinity,
+              repeatType: "reverse"
+            }}
+          />
+          <motion.div 
+            className="absolute bottom-1/3 right-1/4 w-72 h-72 rounded-full bg-gradient-to-r from-blue-500/20 to-purple-500/20 blur-3xl"
+            animate={{ 
+              scale: [1, 1.3, 1],
+              y: [0, -30, 0],
+            }}
+            transition={{ 
+              duration: 12,
+              repeat: Infinity,
+              repeatType: "reverse"
+            }}
+          />
         </div>
 
-        <div className="container relative z-10 py-20 md:py-32">
-          <div className="grid items-start gap-12 md:grid-cols-2">
+        <div className="container relative">
+          <div className="mx-auto max-w-5xl text-center">
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6 }}
+              viewport={{ once: true }}
             >
-              {/* Top Decorative Banner */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.7, delay: 0.1, ease: "easeOut" }}
-                className="mb-6 inline-flex items-center gap-3 bg-gradient-to-r from-blue-500/20 to-purple-500/20 border border-blue-400/40 rounded-full px-5 py-3 shadow-sm"
-              >
-                <motion.div
-                  animate={{ rotate: [0, 15, 0, -15, 0] }}
-                  transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+              <Badge className="mb-4 bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-800/50 relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-r from-white/30 to-transparent opacity-50 rounded-full"></div>
+                <Zap className="w-3 h-3 mr-1 relative z-10" />
+                <span className="relative z-10">{t("hero.tagline")}</span>
+              </Badge>
+              <div className="relative inline-block mb-6 overflow-visible">
+                <motion.h1 
+                  className={`text-4xl sm:text-5xl md:text-7xl font-black tracking-tight mb-0 bg-clip-text text-transparent bg-gradient-to-r ${colorCombinations[currentColorIndex]} transition-all duration-700 ease-out transform ${isVisible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-4 scale-95'} transition-all duration-1000 ease-out ${isBrightening ? 'brightness-150 saturate-150' : ''}`}
+                  style={{
+                    fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif",
+                    textShadow: `0 0 ${isBrightening ? '40px' : '25px'} currentColor, 0 0 ${isBrightening ? '80px' : '50px'} currentColor`,
+                    letterSpacing: "-0.03em",
+                    lineHeight: "1.1",
+                    transition: "text-shadow 0.3s ease-out",
+                    position: "relative",
+                    zIndex: 10
+                  }}
+                  animate={{
+                    y: [0, -5, 0],
+                    scale: [1, 1.02, 1],
+                    rotate: [0, 0.5, 0, -0.5, 0]
+                  }}
+                  transition={{
+                    duration: 3,
+                    repeat: Infinity,
+                    ease: "easeInOut"
+                  }}
                 >
-                  <span className="text-2xl">🚀</span>
-                </motion.div>
-                <span className="text-sm font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400">
-                  Tìm việc làm của bạn ngay hôm nay
-                </span>
-              </motion.div>
-
-              <motion.div 
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.5, delay: 0.2 }}
-                className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm text-muted-foreground bg-white/60 dark:bg-slate-800/60 backdrop-blur-sm shadow-sm"
-              >
-                <Sparkles className="h-4 w-4 text-accent animate-pulse" /> Premium
-                {t("hero.tagline")}
-              </motion.div>
-              <motion.h1 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.3 }}
-                className="mt-6 text-4xl font-extrabold leading-tight tracking-tight md:text-6xl bg-clip-text text-transparent bg-gradient-to-r from-foreground via-foreground/95 to-foreground/80 dark:from-foreground dark:via-foreground/90 dark:to-foreground/70"
-              >
-                {t("hero.title")}
-              </motion.h1>
-              <motion.p 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.4 }}
-                className="mt-6 text-lg text-muted-foreground max-w-lg dark:text-muted-foreground/90"
-              >
-                {t("hero.subtitle")}
-              </motion.p>
-
-              <motion.form
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.5 }}
-                onSubmit={onSearch}
-                className="mt-10 rounded-2xl border border-slate-200/70 bg-card/90 p-3 shadow-lg backdrop-blur-sm dark:border-slate-700/70 dark:bg-card/80"
-              >
-                <div className="grid gap-3 md:grid-cols-[1fr_240px_auto] md:items-center">
-                  <div className="flex items-center gap-3 rounded-xl bg-background px-4 py-3 shadow-inner dark:bg-background/80">
-                    <SearchBar />
-                  </div>
-                  <div className="relative flex items-center gap-3 rounded-xl bg-background px-4 py-3 shadow-inner dark:bg-background/80">
-                    <MapPin className="h-5 w-5 text-muted-foreground" />
-                    <LocationSearchBar location={location} setLocation={setLocation} />
-                  </div>
-                  <Button type="submit" size="lg" className="h-12 md:h-14 bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-0.5 glass-button">
-                    {t("hero.search")}
-                  </Button>
-                </div>
-              </motion.form>
-
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.6 }}
-                className="mt-6 flex flex-wrap items-center gap-4 text-sm text-muted-foreground"
-              >
-                <BadgeCheck className="h-5 w-5 text-accent" /> Verified
-                {t("hero.benefit1")}
-                <BadgeCheck className="h-5 w-5 text-accent" /> Secure
-                {t("hero.benefit2")}
-                <BadgeCheck className="h-5 w-5 text-accent" /> Fast matching
-                {t("hero.benefit3")}
-              </motion.div>
-
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.7 }}
-                className="mt-8 flex flex-wrap items-center gap-4"
-              >
-                <Button 
-                  onClick={onUpload} 
-                  variant="outline" 
-                  size="lg" 
-                  className="gap-3 px-6 py-3 border-2 hover:shadow-lg transition-all duration-300 glass-button"
-                  title={t("action.uploadCV")}
-                  aria-label={t("action.uploadCV")}
-                >
-                  <FileUp className="h-5 w-5" /> {t("action.uploadCV")}
-                </Button>
-                <span className="text-muted-foreground">{t("hero.or")}</span>
-                <Button 
-                  variant="ghost" 
-                  size="lg" 
-                  className="text-primary font-semibold hover:bg-primary/10 glass-button" 
-                  onClick={() => navigate("/jobs")}
-                  title={t("hero.browse_jobs")}
-                  aria-label={t("hero.browse_jobs")}
-                >
-                  {t("hero.browse_jobs")}
-                </Button>
-              </motion.div>
-
-              {/* Testimonials Section */}
-              <div className="space-y-4 mt-10">
-                <h3 className="text-base font-bold text-muted-foreground uppercase tracking-wider">Trusted by thousands</h3>
-                <div className="space-y-3">
-                  {[
-                    { name: "Nguyễn Minh", role: "Product Designer", text: "Tìm được việc làm dream job chỉ trong 2 tuần!" },
-                    { name: "Trần Hà", role: "Backend Engineer", text: "Platform rất dễ sử dụng, matching tuyệt vời!" },
-                    { name: "Lê Anh", role: "Marketing Manager", text: "Best recruitment platform I've ever used!" },
-                  ].map((testimonial, idx) => (
+                  {t("home.hero.title")}
+                </motion.h1>
+                {/* Galaxy effect overlay */}
+                <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 5 }}>
+                  {/* Enhanced twinkling stars with more density and mobile optimization */}
+                  {[...Array(isMobile ? 30 : 60)].map((_, i) => (
                     <motion.div
-                      key={idx}
-                      initial={{ opacity: 0, x: -10 }}
-                      whileInView={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.4, delay: idx * 0.1 }}
-                      className="flex gap-3 rounded-lg border border-slate-200/30 bg-slate-50/70 backdrop-blur-sm p-3 dark:border-slate-700/30 dark:bg-slate-800/50"
-                    >
-                      <div className="text-lg">⭐</div>
-                      <div className="flex-1">
-                        <p className="text-xs text-slate-600 line-clamp-2 dark:text-slate-300">{testimonial.text}</p>
-                        <p className="text-xs font-medium text-slate-500 mt-1 dark:text-slate-400">{testimonial.name} • {testimonial.role}</p>
-                      </div>
-                    </motion.div>
+                      key={i}
+                      className="absolute rounded-full bg-white"
+                      style={{
+                        top: `${Math.random() * 100}%`,
+                        left: `${Math.random() * 100}%`,
+                        width: `${Math.random() * 4 + 1}px`,
+                        height: `${Math.random() * 4 + 1}px`,
+                        opacity: Math.random() * 0.8 + 0.2,
+                      }}
+                      animate={!isMobile ? {
+                        opacity: [
+                          Math.random() * 0.3,
+                          Math.random() > 0.8 ? 1 : 0.4,
+                          Math.random() * 0.3
+                        ],
+                        scale: [1, Math.random() * 1.8 + 0.5, 1],
+                      } : {}}
+                      transition={!isMobile ? {
+                        duration: Math.random() * 3 + 1,
+                        repeat: Infinity,
+                        delay: Math.random() * 3,
+                        repeatType: "reverse"
+                      } : {}}
+                    />
                   ))}
+                  
+                  {/* Galaxy nebula effect */}
+                  <motion.div 
+                    className="absolute inset-0 rounded-lg"
+                    style={{
+                      background: `radial-gradient(circle at 30% 40%, rgba(139, 92, 246, ${galaxyIntensity / 200}), transparent 70%)`,
+                      zIndex: -1,
+                      opacity: galaxyIntensity / 100
+                    }}
+                    animate={{
+                      background: [
+                        `radial-gradient(circle at 30% 40%, rgba(139, 92, 246, ${galaxyIntensity / 200}), transparent 70%)`,
+                        `radial-gradient(circle at 70% 60%, rgba(99, 102, 241, ${galaxyIntensity / 200}), transparent 70%)`,
+                        `radial-gradient(circle at 50% 30%, rgba(139, 92, 246, ${galaxyIntensity / 200}), transparent 70%)`
+                      ]
+                    }}
+                    transition={{
+                      duration: 3,
+                      repeat: Infinity,
+                      repeatType: "reverse"
+                    }}
+                  />
                 </div>
               </div>
+              <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-8 dark:text-muted-foreground/90">
+                {t("home.hero.subtitle")}
+              </p>
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="relative hidden md:block z-10"
+              viewport={{ once: true }}
+              className="mt-8"
             >
-              <div className="relative mx-auto w-full max-w-lg">
-                {/* Job Cards Container - Enhanced colors */}
-                <motion.div 
-                  initial={{ opacity: 0, y: 30 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 0.4 }}
-                  className="rounded-3xl border border-slate-200/40 bg-gradient-to-br from-white/80 via-white/60 to-white/80 backdrop-blur-xl p-6 shadow-2xl relative z-20 dark:from-slate-800/80 dark:via-slate-800/60 dark:to-slate-800/80 dark:border-slate-700/40"
+              <SearchBar />
+              
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <Button 
+                  variant="outline" 
+                  className="rounded-full border-amber-200 text-amber-700 hover:bg-amber-50 dark:border-amber-900/50 dark:text-amber-300 dark:hover:bg-amber-900/20 relative overflow-hidden transition-all duration-300 transform hover:scale-105"
+                  onClick={() => navigate('/jobs')}
                 >
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    {/* Card 1 */}
-                    <motion.div
-                      whileHover={{ y: -6, scale: 1.02 }}
-                      className="rounded-2xl border border-slate-200/40 bg-white/70 backdrop-blur-sm p-5 hover:bg-white/90 transition-all duration-300 shadow-md hover:shadow-lg dark:border-slate-700/40 dark:bg-slate-800/70 dark:hover:bg-slate-800/90"
-                    >
-                      <div className="flex items-center gap-3">
-                        <CompanyLogo jobId={1} company="Lux Studio" />
-                        <div>
-                          <p className="text-base font-bold text-foreground dark:text-foreground/90">
-                            Senior UI/UX Designer
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1 dark:text-muted-foreground/80">
-                            Lux Studio • HCMC
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <span className="rounded-full bg-primary/15 text-primary px-3 py-1 text-xs font-semibold dark:bg-primary/20">
-                          Figma
-                        </span>
-                        <span className="rounded-full bg-accent/15 text-accent px-3 py-1 text-xs font-semibold dark:bg-accent/20">
-                          Motion
-                        </span>
-                      </div>
-                      <div className="mt-3 text-sm font-bold text-primary dark:text-primary/90">
-                        $1,200 - $1,800
-                      </div>
-                    </motion.div>
-
-                    {/* Card 2 */}
-                    <motion.div
-                      whileHover={{ y: -6, scale: 1.02 }}
-                      className="rounded-2xl border border-slate-200/40 bg-white/70 backdrop-blur-sm p-5 hover:bg-white/90 transition-all duration-300 shadow-md hover:shadow-lg dark:border-slate-700/40 dark:bg-slate-800/70 dark:hover:bg-slate-800/90"
-                    >
-                      <div className="flex items-center gap-3">
-                        <CompanyLogo jobId={2} company="FinTech" />
-                        <div>
-                          <p className="text-base font-bold text-foreground dark:text-foreground/90">
-                            Senior Backend Engineer
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1 dark:text-muted-foreground/80">
-                            FinTech • Ha Noi
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <span className="rounded-full bg-primary/15 text-primary px-3 py-1 text-xs font-semibold dark:bg-primary/20">
-                          Node.js
-                        </span>
-                        <span className="rounded-full bg-accent/15 text-accent px-3 py-1 text-xs font-semibold dark:bg-accent/20">
-                          PostgreSQL
-                        </span>
-                      </div>
-                      <div className="mt-3 text-sm font-bold text-primary dark:text-primary/90">
-                        $1,500 - $2,200
-                      </div>
-                    </motion.div>
-
-                    {/* Card 3 - Full Width */}
-                    <motion.div
-                      whileHover={{ y: -6, scale: 1.01 }}
-                      className="col-span-2 rounded-2xl border border-slate-200/40 bg-white/70 backdrop-blur-sm p-5 hover:bg-white/90 transition-all duration-300 shadow-md hover:shadow-lg dark:border-slate-700/40 dark:bg-slate-800/70 dark:hover:bg-slate-800/90"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <CompanyLogo jobId={3} company="Luxury Brand" />
-                          <div>
-                            <p className="text-base font-bold text-foreground dark:text-foreground/90">
-                              Head of Marketing
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-1 dark:text-muted-foreground/80">
-                              Luxury Brand • Da Nang
-                            </p>
-                          </div>
-                        </div>
-                        <Button 
-                          size="sm" 
-                          className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 shadow-md hover:shadow-lg glass-button"
-                          title="Apply for this job"
-                          aria-label="Apply for Head of Marketing job"
-                        >
-                          Apply
-                        </Button>
-                      </div>
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <span className="rounded-full bg-primary/15 text-primary px-3 py-1 text-xs font-semibold dark:bg-primary/20">
-                          Strategy
-                        </span>
-                        <span className="rounded-full bg-accent/15 text-accent px-3 py-1 text-xs font-semibold dark:bg-accent/20">
-                          Branding
-                        </span>
-                        <span className="rounded-full bg-secondary/15 text-secondary-foreground px-3 py-1 text-xs font-semibold dark:bg-secondary/20 dark:text-secondary-foreground/90">
-                          Analytics
-                        </span>
-                      </div>
-                      <div className="mt-3 text-sm font-bold text-primary dark:text-primary/90">
-                        $2,000 - $3,000
-                      </div>
-                    </motion.div>
-                  </div>
-                </motion.div>
-
-                {/* Image Gallery Section */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 0.4 }}
-                  className="mt-6 relative z-20"
+                  <div className="absolute inset-0 bg-gradient-to-r from-white/30 to-transparent opacity-50 rounded-full"></div>
+                  <Briefcase className="w-4 h-4 mr-2 relative z-10 transition-transform duration-300 group-hover:rotate-12" />
+                  <span className="relative z-10">{t("home.hero.it_jobs")}</span>
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="rounded-full border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-900/50 dark:text-blue-300 dark:hover:bg-blue-900/20 relative overflow-hidden transition-all duration-300 transform hover:scale-105"
+                  onClick={() => navigate('/courses')}
                 >
-                  <div className="rounded-2xl border border-slate-200/40 bg-gradient-to-br from-slate-50/80 via-slate-100/60 to-slate-50/80 backdrop-blur-xl p-6 shadow-2xl dark:from-slate-800/80 dark:via-slate-800/60 dark:to-slate-800/80 dark:border-slate-700/40">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {/* Image 1 */}
-                      <HeroGalleryImage imageId={1} />
-
-                      {/* Image 2 */}
-                      <HeroGalleryImage imageId={2} />
-
-                      {/* Image 3 - Full Width */}
-                      <HeroGalleryImage imageId={3} isFullWidth={true} />
-                    </div>
-                  </div>
-                </motion.div>
+                  <div className="absolute inset-0 bg-gradient-to-r from-white/30 to-transparent opacity-50 rounded-full"></div>
+                  <GraduationCap className="w-4 h-4 mr-2 relative z-10 transition-transform duration-300 group-hover:rotate-12" />
+                  <span className="relative z-10">{t("home.hero.courses")}</span>
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="rounded-full border-purple-200 text-purple-700 hover:bg-purple-50 dark:border-purple-900/50 dark:text-purple-300 dark:hover:bg-purple-900/20 relative overflow-hidden transition-all duration-300 transform hover:scale-105"
+                  onClick={() => navigate('/companies')}
+                >
+                  <div className="absolute inset-0 bg-gradient-to-r from-white/30 to-transparent opacity-50 rounded-full"></div>
+                  <Building2 className="w-4 h-4 mr-2 relative z-10 transition-transform duration-300 group-hover:rotate-12" />
+                  <span className="relative z-10">{t("home.hero.companies")}</span>
+                </Button>
               </div>
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* Stats & Process Section */}
-      <section className="relative py-16 md:py-24 overflow-hidden">
-        {/* Background decoration */}
+      {/* Stats Section with Unique Design */}
+      <section className="relative py-16 md:py-24 bg-gradient-to-b from-white to-blue-50/30 dark:from-slate-900 dark:to-slate-800/30">
         <div className="absolute inset-0 -z-10 overflow-hidden">
-          <div className="pointer-events-none absolute top-1/2 left-1/4 h-[300px] w-[300px] rounded-full bg-blue-500/5 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 right-1/4 h-[400px] w-[400px] rounded-full bg-purple-500/5 blur-3xl" />
+          <motion.div 
+            className="absolute top-1/4 left-1/3 w-24 h-24 rounded-full bg-blue-400/5 blur-3xl"
+            animate={{
+              y: [0, -15, 0],
+              x: [0, 10, 0],
+            }}
+            transition={{
+              duration: 12,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+          <motion.div 
+            className="absolute bottom-1/4 right-1/3 w-32 h-32 rounded-full bg-purple-400/5 blur-3xl"
+            animate={{
+              y: [0, 15, 0],
+              x: [0, -10, 0],
+            }}
+            transition={{
+              duration: 14,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
         </div>
-
-        <div className="container">
-          {/* Stats Grid */}
-          <div className="mb-16 grid grid-cols-1 gap-6 md:grid-cols-4">
-            {[
-              { label: "Active Jobs", value: "10,000+", icon: "💼" },
-              { label: "Job Seekers", value: "50,000+", icon: "👥" },
-              { label: "Success Rate", value: "95%", icon: "⭐" },
-              { label: "Companies", value: "500+", icon: "🏢" },
-            ].map((stat, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: idx * 0.1 }}
-                className="rounded-2xl border border-slate-200/60 bg-white/90 backdrop-blur-sm p-6 text-center hover:border-slate-200/80 transition-all hover:shadow-lg dark:border-slate-700/60 dark:bg-slate-800/80"
-              >
-                <div className="text-4xl mb-3">{stat.icon}</div>
-                <div className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-purple-500 dark:from-blue-400 dark:to-purple-400">
-                  {stat.value}
-                </div>
-                <div className="mt-2 text-sm text-muted-foreground font-medium dark:text-muted-foreground/90">
-                  {stat.label}
-                </div>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Process Steps */}
-          <div className="mx-auto max-w-5xl">
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              viewport={{ once: true }}
-              className="mb-16 text-center"
-            >
-              <h2 className="text-4xl font-extrabold tracking-tight mb-4 bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/80 dark:from-foreground dark:to-foreground/70">
-                Bắt đầu trong 4 bước đơn giản
-              </h2>
-              <p className="text-lg text-muted-foreground max-w-2xl mx-auto dark:text-muted-foreground/90">
-                Quy trình nhanh chóng và dễ dàng để tìm công việc mơ ước của bạn
-              </p>
-            </motion.div>
-
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
-              {[
-                { step: "01", title: "Upload CV", desc: "Tải lên CV của bạn", icon: "📄" },
-                { step: "02", title: "Browse Jobs", desc: "Khám phá công việc phù hợp", icon: "🔍" },
-                { step: "03", title: "Apply", desc: "Ứng tuyển chỉ với 1 click", icon: "✍️" },
-                { step: "04", title: "Get Hired", desc: "Nhận được công việc mơ ước", icon: "🎉" },
-              ].map((item, idx) => (
+        <div className="container relative">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {stats.map((stat, idx) => {
+              const IconComponent = stat.icon;
+              return (
                 <motion.div
                   key={idx}
                   initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: idx * 0.12 }}
-                  className="relative"
+                  transition={{ duration: 0.5, delay: idx * 0.1 }}
+                  whileHover={{ y: -10 }}
+                  className="rounded-3xl border border-slate-200/60 bg-gradient-to-br from-white to-slate-50/50 backdrop-blur-sm p-6 text-center shadow-lg hover:shadow-xl transition-all dark:border-slate-700/60 dark:from-slate-800 dark:to-slate-900/50 relative overflow-hidden group"
                 >
-                  {/* Connector Line */}
-                  {idx < 3 && (
-                    <div className="hidden md:block absolute top-12 left-[60%] w-[calc(100%-60%-20px)] h-1 bg-gradient-to-r from-blue-400/40 to-purple-400/40 dark:from-blue-500/30 dark:to-purple-500/30" />
-                  )}
-
-                  <div className="rounded-3xl border border-slate-200/60 bg-white/90 backdrop-blur-sm p-6 h-full hover:border-slate-200/80 hover:shadow-xl transition-all hover:translate-y-[-4px] dark:border-slate-700/60 dark:bg-slate-800/80">
-                    {/* Step Number */}
-                    <div className="mb-4 inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-r from-blue-500 to-purple-500 shadow-lg transition-all duration-300 transform hover:scale-110">
-                      <span className="text-sm font-bold text-white">{item.step}</span>
+                  {/* Decorative corner element */}
+                  <div className={`absolute top-0 right-0 w-16 h-16 rounded-bl-full ${stat.color.split(' ')[0]} opacity-10`}></div>
+                  
+                  <motion.div 
+                    className={`${stat.bgColor} rounded-2xl p-4 w-fit mx-auto mb-4 transition-all duration-300 relative`}
+                    whileHover={{ scale: 1.1 }}
+                    animate={{ 
+                      scale: [1, 1.05, 1],
+                    }}
+                    transition={{ 
+                      duration: 2,
+                      repeat: Infinity,
+                      repeatType: "reverse",
+                      delay: idx * 0.2
+                    }}
+                  >
+                    <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-white/30 to-transparent opacity-30"></div>
+                    <div className="relative z-10 flex items-center justify-center">
+                      <IconComponent className={`h-8 w-8 text-foreground`} />
                     </div>
-
-                    {/* Icon */}
-                    <div className="text-4xl mb-4">{item.icon}</div>
-
-                    {/* Content */}
-                    <h3 className="text-lg font-semibold text-foreground mb-2 dark:text-foreground/90">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-muted-foreground dark:text-muted-foreground/90">
-                      {item.desc}
-                    </p>
+                  </motion.div>
+                  <div className={`text-3xl md:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r ${stat.color}`}>
+                    {stat.value}
+                  </div>
+                  <div className="mt-3 text-sm font-semibold text-foreground/80 dark:text-foreground/70">
+                    {t(stat.labelKey)}
                   </div>
                 </motion.div>
-              ))}
-            </div>
-
-            {/* CTA Button */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.5 }}
-              viewport={{ once: true }}
-              className="mt-16 flex flex-col sm:flex-row justify-center gap-4"
-            >
-              <Button
-                size="lg"
-                className="bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 hover:opacity-90 gap-3 px-8 py-6 rounded-2xl transition-all duration-300 transform hover:-translate-y-1 hover:shadow-xl text-base font-bold glass-button"
-              >
-                Bắt đầu ngay
-                <motion.div
-                  animate={{ x: [0, 5, 0] }}
-                  transition={{ duration: 1.5, repeat: Infinity }}
-                >
-                  <span>→</span>
-                </motion.div>
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => navigate("/jobs")}
-                className="rounded-2xl px-8 py-6 border-2 text-base font-bold transition-all duration-300 transform hover:-translate-y-1 hover:shadow-xl glass-button"
-              >
-                Khám phá công việc
-              </Button>
-            </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Upgrades */}
-      <section className="container py-20 md:py-28">
-        <div className="mx-auto max-w-3xl text-center mb-16">
-          <motion.h2 
+      {/* Charts Section with Modern Design */}
+      <section className="relative py-16 md:py-24 bg-white dark:bg-slate-900">
+        <div className="absolute inset-0 -z-10 overflow-hidden">
+          <motion.div 
+            className="absolute top-1/4 right-1/4 w-32 h-32 rounded-full bg-blue-400/10 blur-3xl"
+            animate={{
+              scale: [1, 1.2, 1],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 12,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+          <motion.div 
+            className="absolute bottom-1/4 left-1/4 w-28 h-28 rounded-full bg-teal-400/10 blur-3xl"
+            animate={{
+              scale: [1, 1.1, 1],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 10,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+        </div>
+        <div className="container relative">
+          <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
             viewport={{ once: true }}
-            className="text-4xl font-extrabold tracking-tight mb-4 bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/80 dark:from-foreground dark:to-foreground/70"
+            className="mb-12 text-center"
           >
-            {t("section.why.title")}
-          </motion.h2>
-          <motion.p 
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            viewport={{ once: true }}
-            className="text-lg text-muted-foreground max-w-2xl mx-auto dark:text-muted-foreground/90"
-          >
-            {t("section.why.subtitle")}
-          </motion.p>
-        </div>
-        <div className="mt-12 grid gap-8 md:grid-cols-3">
-          {[
-            { 
-              title: t("feat.courses.title"), 
-              desc: t("feat.courses.desc"), 
-              icon: <BookOpen className="h-8 w-8" />,
-              color: "from-blue-500 to-cyan-500"
-            },
-            { 
-              title: t("feat.talent.title"), 
-              desc: t("feat.talent.desc"), 
-              icon: <Users className="h-8 w-8" />,
-              color: "from-purple-500 to-pink-500"
-            },
-            { 
-              title: t("feat.match.title"), 
-              desc: t("feat.match.desc"), 
-              icon: <Briefcase className="h-8 w-8" />,
-              color: "from-amber-500 to-orange-500"
-            },
-          ].map((item, idx) => (
-            <motion.div
-              key={idx}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: idx * 0.1 }}
-              viewport={{ once: true }}
-              whileHover={{ y: -8 }}
-              className="rounded-3xl border border-slate-200/60 bg-white/90 p-7 shadow-lg dark:border-slate-700/60 dark:bg-slate-800/80 transition-all duration-300 hover:shadow-2xl"
-            >
-              <div className={`flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br ${item.color} text-background shadow-lg transition-all duration-300 transform hover:scale-110 mb-6`}>
-                {item.icon}
-              </div>
-              <h3 className="text-xl font-bold text-foreground mb-3 dark:text-foreground/90">
-                {item.title}
-              </h3>
-              <p className="text-base text-muted-foreground dark:text-muted-foreground/90">
-                {item.desc}
-              </p>
-            </motion.div>
-          ))}
+            <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4 bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600">
+              {t("home.charts.title")}
+            </h2>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto dark:text-muted-foreground/90">
+              {t("home.charts.subtitle")}
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <BarChart 
+              data={[
+                { name: "Frontend", value: 1200, color: "rgb(59, 130, 246)" },
+                { name: "Backend", value: 1800, color: "rgb(147, 51, 234)" },
+                { name: "Mobile", value: 900, color: "rgb(34, 197, 94)" },
+                { name: "Data Science", value: 750, color: "rgb(245, 158, 11)" },
+                { name: "DevOps", value: 650, color: "rgb(20, 184, 166)" },
+              ]}
+              title={t("home.charts.it_fields")}
+              description={t("home.charts.it_fields_desc")}
+            />
+            
+            <BarChart 
+              data={[
+                { name: t("home.provinces.locations_list.hn"), value: 3200, color: "rgb(59, 130, 246)" },
+                { name: t("home.provinces.locations_list.hcm"), value: 2800, color: "rgb(147, 51, 234)" },
+                { name: t("home.provinces.locations_list.dn"), value: 900, color: "rgb(34, 197, 94)" },
+                { name: t("home.provinces.locations_list.hp"), value: 600, color: "rgb(245, 158, 11)" },
+                { name: t("home.provinces.locations_list.ct"), value: 500, color: "rgb(20, 184, 166)" },
+              ]}
+              title={t("home.charts.locations")}
+              description={t("home.charts.locations_desc")}
+            />
+          </div>
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="relative py-20">
+      {/* Job Search by Province/City with Enhanced Design */}
+      <section className="relative py-16 md:py-24 bg-gradient-to-b from-blue-50/30 to-white dark:from-slate-800/30 dark:to-slate-900">
         <div className="absolute inset-0 -z-10 overflow-hidden">
-          <div className="pointer-events-none absolute -bottom-40 left-1/2 h-[600px] w-[1000px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-primary/40 via-accent/40 to-transparent blur-3xl" />
+          <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-amber-50/20 to-transparent dark:from-amber-900/5 dark:to-transparent"></div>
+          <motion.div 
+            className="absolute top-1/3 left-1/4 w-20 h-20 rounded-full bg-amber-400/10 blur-3xl"
+            animate={{
+              scale: [1, 1.2, 1],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 10,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+          <motion.div 
+            className="absolute bottom-1/3 right-1/4 w-28 h-28 rounded-full bg-blue-400/10 blur-3xl"
+            animate={{
+              scale: [1, 1.1, 1],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 13,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
         </div>
+        
         <div className="container">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
             viewport={{ once: true }}
-            className="overflow-hidden rounded-3xl border bg-gradient-to-br from-primary to-accent p-10 text-background shadow-2xl md:p-16"
+            className="mb-12 text-center"
           >
-            <div className="grid items-center gap-10 md:grid-cols-2">
-              <div>
-                <h3 className="text-3xl md:text-4xl font-extrabold mb-4">
-                  {t("cta.title")}
-                </h3>
-                <p className="text-lg md:text-xl text-background/90 max-w-lg">
-                  {t("cta.subtitle")}
-                </p>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-4 md:justify-end">
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  className="text-foreground font-bold px-8 py-6 rounded-2xl hover:shadow-xl transition-all"
-                  onClick={() => navigate("/jobs")}
-                  title={t("cta.explore")}
-                  aria-label={t("cta.explore")}
-                >
-                  {t("cta.explore")}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="bg-background text-foreground font-bold px-8 py-6 rounded-2xl hover:shadow-xl transition-all"
-                  onClick={() => navigate("/post-job")}
-                  title={t("cta.post")}
-                  aria-label={t("cta.post")}
-                >
-                  {t("cta.post")}
-                </Button>
-              </div>
-            </div>
+            <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4 bg-clip-text text-transparent bg-gradient-to-r from-amber-500 to-orange-500">
+              {t("home.provinces.title")}
+            </h2>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto dark:text-muted-foreground/90">
+              {t("home.provinces.subtitle")}
+            </p>
           </motion.div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5">
+            {[
+              { name: t("home.provinces.locations_list.hn"), jobs: 3200, color: "bg-red-500", icon: "🏙️" },
+              { name: t("home.provinces.locations_list.hcm"), jobs: 2800, color: "bg-blue-500", icon: "🌆" },
+              { name: t("home.provinces.locations_list.dn"), jobs: 900, color: "bg-green-500", icon: "🌊" },
+              { name: t("home.provinces.locations_list.hp"), jobs: 600, color: "bg-purple-500", icon: "🚢" },
+              { name: t("home.provinces.locations_list.ct"), jobs: 500, color: "bg-amber-500", icon: "🌾" },
+              { name: t("home.provinces.locations_list.bd"), jobs: 450, color: "bg-indigo-500", icon: "🏭" },
+              { name: t("home.provinces.locations_list.dni"), jobs: 400, color: "bg-pink-500", icon: "🌳" },
+              { name: t("home.provinces.locations_list.kh"), jobs: 350, color: "bg-teal-500", icon: "🏖️" },
+              { name: t("home.provinces.locations_list.vt"), jobs: 300, color: "bg-cyan-500", icon: "⚓" },
+              { name: t("home.provinces.locations_list.hy"), jobs: 250, color: "bg-orange-500", icon: "🏯" }
+            ].map((location, index) => (
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: index * 0.1 }}
+                whileHover={location.jobs > 0 ? { y: -8 } : {}}
+                className={`rounded-2xl border border-slate-200/60 bg-gradient-to-br from-white/90 to-slate-100/30 backdrop-blur-sm p-5 text-center shadow-md transition-all dark:border-slate-700/60 dark:from-slate-800/90 dark:to-slate-900/30 relative group transform duration-300 ${
+                  location.jobs > 0 
+                    ? 'hover:shadow-lg cursor-pointer' 
+                    : 'opacity-60 cursor-not-allowed'
+                }`}
+              >
+                <div className="relative mx-auto mb-4">
+                  {/* Image container with upload functionality */}
+                  <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-md flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-700 dark:to-slate-800 relative transform transition-transform duration-300 group-hover:scale-110">
+                    {getImageUrl(location.name) ? (
+                      <>
+                        <img 
+                          src={getImageUrl(location.name)} 
+                          alt={location.name} 
+                          className="w-full h-full object-cover"
+                        />
+                        {/* Remove image button */}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeLocationImage(location.name);
+                          }}
+                          className="absolute -top-2 -right-2 bg-red-500 rounded-full p-1 shadow-md hover:bg-red-600 transition-colors"
+                          aria-label={`Remove image for ${location.name}`}
+                        >
+                          <XCircle className="h-4 w-4 text-white" />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="absolute inset-0 bg-gradient-to-br from-white/30 to-transparent opacity-50 rounded-2xl"></div>
+                        <span className="text-2xl relative z-10">{location.icon}</span>
+                      </>
+                    )}
+                  </div>
+                  
+                  {/* Upload button - appears on hover for authorized users */}
+                  {location.jobs > 0 && (user?.role === 'ADMIN' || user?.role === 'EMPLOYER') && (
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30 rounded-2xl">
+                      <label 
+                        className="cursor-pointer bg-white/80 rounded-full p-2 shadow-md hover:bg-white transition-colors"
+                        aria-label={`Upload image for ${location.name}`}
+                      >
+                        <Camera className="h-4 w-4 text-gray-800" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          ref={(el) => (fileInputRefs.current[location.name] = el)}
+                          onChange={(e) => handleLocationImageUpload(location.name, e)}
+                          aria-label={`Upload image for ${location.name}`}
+                        />
+                      </label>
+                    </div>
+                  )}
+                  
+                  <div className={`absolute -bottom-2 -right-2 w-8 h-8 rounded-xl ${location.color} flex items-center justify-center border-4 border-white dark:border-slate-800 shadow-lg transform transition-transform duration-300 group-hover:scale-110`}>
+                    <MapPin className="h-4 w-4 text-white" />
+                  </div>
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-lg text-foreground">{location.name}</h3>
+                  <p className="text-sm font-medium text-foreground/70 mt-2">{location.jobs} {t("section.stats.active_jobs")}</p>
+                </div>
+                
+                {/* Click handler to navigate to jobs page with location filter - only for locations with jobs */}
+                {location.jobs > 0 && (
+                  <button
+                    className="absolute inset-0 w-full h-full cursor-pointer"
+                    onClick={() => navigate(`/jobs?l=${encodeURIComponent(location.name)}`)}
+                    aria-label={`View jobs in ${location.name}`}
+                  />
+                )}
+              </motion.div>
+            ))}
+          </div>
         </div>
       </section>
-      <CourseRecommendationPopup />
+
+      {/* Process Steps with Unique Visual Design */}
+      <section className="relative py-16 md:py-24 bg-white dark:bg-slate-900">
+        <div className="absolute inset-0 -z-10 overflow-hidden">
+          <motion.div 
+            className="absolute top-1/4 left-1/3 w-24 h-24 rounded-full bg-green-400/10 blur-3xl"
+            animate={{
+              y: [0, -15, 0],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 11,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+          <motion.div 
+            className="absolute bottom-1/4 right-1/3 w-32 h-32 rounded-full bg-amber-400/10 blur-3xl"
+            animate={{
+              y: [0, 15, 0],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 13,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+        </div>
+        <div className="container relative">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            viewport={{ once: true }}
+            className="mb-16 text-center"
+          >
+            <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4 bg-clip-text text-transparent bg-gradient-to-r from-green-500 to-teal-500">
+              {t("home.process.title")}
+            </h2>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto dark:text-muted-foreground/90">
+              {t("home.process.subtitle")}
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { 
+                icon: Search, 
+                title: t("home.process.steps.search"), 
+                description: t("home.process.steps.search_desc"),
+                color: "from-blue-500 to-blue-600",
+                bgColor: "bg-blue-500/10"
+              },
+              { 
+                icon: Briefcase, 
+                title: t("home.process.steps.detail"), 
+                description: t("home.process.steps.detail_desc"),
+                color: "from-purple-500 to-purple-600",
+                bgColor: "bg-purple-500/10"
+              },
+              { 
+                icon: Users, 
+                title: t("home.process.steps.apply"), 
+                description: t("home.process.steps.apply_desc"),
+                color: "from-green-500 to-green-600",
+                bgColor: "bg-green-500/10"
+              },
+              { 
+                icon: Award, 
+                title: t("home.process.steps.hire"), 
+                description: t("home.process.steps.hire_desc"),
+                color: "from-amber-500 to-orange-500",
+                bgColor: "bg-amber-500/10"
+              }
+            ].map((step, index) => {
+              const IconComponent = step.icon;
+              return (
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.6, delay: index * 0.1 }}
+                  whileHover={{ y: -10 }}
+                  className="rounded-3xl border border-slate-200/60 bg-gradient-to-br from-white to-slate-50/50 backdrop-blur-sm p-8 text-center shadow-lg hover:shadow-xl transition-all dark:border-slate-700/60 dark:from-slate-800 dark:to-slate-900/50 relative overflow-hidden group"
+                >
+                  <div className={`rounded-2xl p-4 w-fit mx-auto mb-6 ${step.bgColor} shadow-lg relative`}>
+                    <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-white/30 to-transparent opacity-50"></div>
+                    <div className="relative z-10 flex items-center justify-center">
+                      <IconComponent className={`h-8 w-8 text-foreground`} />
+                    </div>
+                  </div>
+                  <div className={`text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r ${step.color} mb-3`}>
+                    {step.title}
+                  </div>
+                  <div className="text-sm font-semibold text-foreground/80 dark:text-foreground/70">
+                    {step.description}
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Categories Section with Modern Card Design */}
+      <section className="relative py-16 md:py-24 bg-gradient-to-b from-white to-amber-50/20 dark:from-slate-900 dark:to-amber-900/5">
+        <div className="absolute inset-0 -z-10 overflow-hidden">
+          <motion.div 
+            className="absolute top-1/4 left-1/5 w-28 h-28 rounded-full bg-amber-400/10 blur-3xl"
+            animate={{
+              x: [0, 15, 0],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 13,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+          <motion.div 
+            className="absolute bottom-1/4 right-1/5 w-24 h-24 rounded-full bg-green-400/10 blur-3xl"
+            animate={{
+              x: [0, -15, 0],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 11,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+        </div>
+        <div className="container relative">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            viewport={{ once: true }}
+            className="mb-12 text-center"
+          >
+            <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4 bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-pink-600">
+              {t("home.categories.title")}
+            </h2>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto dark:text-muted-foreground/90">
+              {t("home.categories.subtitle")}
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { icon: Monitor, title: t("home.categories.frontend.title"), desc: t("home.categories.frontend.desc"), color: "blue" },
+              { icon: Server, title: t("home.categories.backend.title"), desc: t("home.categories.backend.desc"), color: "purple" },
+              { icon: Smartphone, title: t("home.categories.mobile.title"), desc: t("home.categories.mobile.desc"), color: "green" },
+              { icon: Database, title: t("home.categories.data_science.title"), desc: t("home.categories.data_science.desc"), color: "amber" },
+              { icon: Network, title: t("home.categories.devops.title"), desc: t("home.categories.devops.desc"), color: "blue" },
+              { icon: Shield, title: t("home.categories.cyber_security.title"), desc: t("home.categories.cyber_security.desc"), color: "purple" },
+              { icon: Cpu, title: t("home.categories.cloud_computing.title"), desc: t("home.categories.cloud_computing.desc"), color: "green" },
+              { icon: Cloud, title: t("home.categories.cloud_services.title"), desc: t("home.categories.cloud_services.desc"), color: "amber" }
+            ].map((category, index) => {
+              const IconComponent = category.icon;
+              const colorClasses = {
+                blue: "from-blue-500 to-blue-600 bg-blue-500/10 text-blue-600 dark:text-blue-400",
+                purple: "from-purple-500 to-purple-600 bg-purple-500/10 text-purple-600 dark:text-purple-400",
+                green: "from-green-500 to-green-600 bg-green-500/10 text-green-600 dark:text-green-400",
+                amber: "from-amber-500 to-orange-500 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+              }[category.color];
+              
+              return (
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  whileInView={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.4, delay: index * 0.05 }}
+                  whileHover={{ y: -8, scale: 1.03 }}
+                  className="rounded-2xl border border-slate-200/60 bg-white/90 backdrop-blur-sm p-6 text-center shadow-md hover:shadow-lg transition-all dark:border-slate-700/60 dark:bg-slate-800/80 relative overflow-hidden group"
+                >
+                  <div className={`rounded-xl p-3 w-fit mx-auto mb-4 ${colorClasses.split(' ')[2]} relative`}>
+                    <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-white/30 to-transparent opacity-30"></div>
+                    <div className="relative z-10 flex items-center justify-center">
+                      <IconComponent className={`h-6 w-6 ${colorClasses.split(' ')[0]} ${colorClasses.split(' ')[1]}`} />
+                    </div>
+                  </div>
+                  <div className={`text-xl font-bold bg-gradient-to-r ${colorClasses.split(' ')[0]} ${colorClasses.split(' ')[1]} bg-clip-text text-transparent`}>
+                    {category.title}
+                  </div>
+                  <div className="mt-2 text-sm text-muted-foreground font-medium dark:text-muted-foreground/90">
+                    {category.desc}
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials with Unique Design */}
+      <section className="relative py-16 md:py-24 bg-white dark:bg-slate-900">
+        <div className="absolute inset-0 -z-10 overflow-hidden">
+          <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l from-purple-50 to-transparent dark:from-purple-900/10 dark:to-transparent"></div>
+          <motion.div 
+            className="absolute top-1/3 left-1/4 w-24 h-24 rounded-full bg-purple-400/10 blur-3xl"
+            animate={{
+              scale: [1, 1.1, 1],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 11,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+          <motion.div 
+            className="absolute bottom-1/3 right-1/3 w-20 h-20 rounded-full bg-pink-400/10 blur-3xl"
+            animate={{
+              scale: [1, 1.2, 1],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 9,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+        </div>
+        
+        <div className="container">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            viewport={{ once: true }}
+            className="mb-12 text-center"
+          >
+            <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4 bg-clip-text text-transparent bg-gradient-to-r from-pink-500 to-rose-500">
+              {t("home.testimonials.title")}
+            </h2>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto dark:text-muted-foreground/90">
+              {t("home.testimonials.subtitle")}
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              {
+                name: t("home.testimonials.john_doe.name"),
+                role: t("home.testimonials.john_doe.role"),
+                quote: t("home.testimonials.john_doe.quote"),
+                avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=256&q=80",
+                rating: 5
+              },
+              {
+                name: t("home.testimonials.jane_smith.name"),
+                role: t("home.testimonials.jane_smith.role"),
+                quote: t("home.testimonials.jane_smith.quote"),
+                avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=256&q=80",
+                rating: 5
+              },
+              {
+                name: t("home.testimonials.jack_wilson.name"),
+                role: t("home.testimonials.jack_wilson.role"),
+                quote: t("home.testimonials.jack_wilson.quote"),
+                avatar: "https://images.unsplash.com/photo-1560250097-0b93528c311a?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=256&q=80",
+                rating: 4
+              }
+            ].map((testimonial, index) => (
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: index * 0.1 }}
+                whileHover={{ y: -10 }}
+                className="rounded-3xl border border-slate-200/60 bg-gradient-to-br from-white to-slate-50/50 backdrop-blur-sm p-6 shadow-lg hover:shadow-xl transition-all dark:border-slate-700/60 dark:from-slate-800 dark:to-slate-900/50 relative overflow-hidden group"
+              >
+                {/* Decorative quote mark */}
+                <div className="absolute top-4 right-4 text-amber-500/10 transform transition-transform duration-300 group-hover:scale-110">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z" />
+                  </svg>
+                </div>
+                <div className="flex mb-4">
+                  {[...Array(5)].map((_, i) => (
+                    <Star 
+                      key={i} 
+                      className={`w-5 h-5 ${i < testimonial.rating ? 'text-amber-500 fill-amber-500' : 'text-gray-300'}`} 
+                    />
+                  ))}
+                </div>
+                <div className="text-sm text-muted-foreground font-medium dark:text-muted-foreground/90 mb-6">
+                  "{testimonial.quote}"
+                </div>
+                <div className="flex items-center">
+                  <Avatar className="h-12 w-12">
+                    <AvatarImage src={testimonial.avatar} />
+                    <AvatarFallback>{testimonial.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
+                  </Avatar>
+                  <div className="ml-4">
+                    <div className="font-bold text-foreground">{testimonial.name}</div>
+                    <div className="text-sm text-muted-foreground dark:text-muted-foreground/90">
+                      {testimonial.role}
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Features Section with Unique Layout */}
+      <section className="relative py-16 md:py-24 bg-gradient-to-b from-amber-50/20 to-white dark:from-slate-800/20 dark:to-slate-900">
+        <div className="absolute inset-0 -z-10 overflow-hidden">
+          <motion.div 
+            className="absolute top-1/4 left-1/5 w-24 h-24 rounded-full bg-cyan-400/10 blur-3xl"
+            animate={{
+              y: [0, -20, 0],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 12,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+          <motion.div 
+            className="absolute bottom-1/4 right-1/5 w-32 h-32 rounded-full bg-blue-400/10 blur-3xl"
+            animate={{
+              y: [0, 20, 0],
+              opacity: [0.1, 0.15, 0.1],
+            }}
+            transition={{
+              duration: 14,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+        </div>
+        <div className="container relative">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            viewport={{ once: true }}
+            className="mb-12 text-center"
+          >
+            <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4 bg-clip-text text-transparent bg-gradient-to-r from-cyan-500 to-blue-500">
+              {t("home.features.title")}
+            </h2>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto dark:text-muted-foreground/90">
+              {t("home.features.subtitle")}
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { icon: Code, title: t("home.features.advanced_search.title"), desc: t("home.features.advanced_search.desc"), color: "blue" },
+              { icon: Layers, title: t("home.features.job_filtering.title"), desc: t("home.features.job_filtering.desc"), color: "purple" },
+              { icon: Terminal, title: t("home.features.online_apply.title"), desc: t("home.features.online_apply.desc"), color: "green" },
+              { icon: BarChartIcon, title: t("home.features.track_applications.title"), desc: t("home.features.track_applications.desc"), color: "amber" },
+              { icon: Wrench, title: t("home.features.update_info.title"), desc: t("home.features.update_info.desc"), color: "blue" },
+              { icon: GitBranch, title: t("home.features.manage_profile.title"), desc: t("home.features.manage_profile.desc"), color: "purple" },
+              { icon: FileUp, title: t("home.features.upload_resume.title"), desc: t("home.features.upload_resume.desc"), color: "green" },
+              { icon: Sparkles, title: t("home.features.job_recommendations.title"), desc: t("home.features.job_recommendations.desc"), color: "amber" }
+            ].map((feature, index) => {
+              const IconComponent = feature.icon;
+              const colorClasses = {
+                blue: "from-blue-500 to-blue-600 bg-blue-500/10",
+                purple: "from-purple-500 to-purple-600 bg-purple-500/10",
+                green: "from-green-500 to-green-600 bg-green-500/10",
+                amber: "from-amber-500 to-orange-500 bg-amber-500/10"
+              }[feature.color];
+              
+              return (
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: index * 0.05 }}
+                  whileHover={{ y: -5 }}
+                  className="rounded-2xl border border-slate-200/60 bg-white/90 backdrop-blur-sm p-6 shadow-sm hover:shadow-md transition-all dark:border-slate-700/60 dark:bg-slate-800/80 relative overflow-hidden group"
+                >
+                  <div className={`rounded-xl p-3 w-fit mb-4 ${colorClasses.split(' ')[2]} relative`}>
+                    <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-white/30 to-transparent opacity-30"></div>
+                    <div className="relative z-10 flex items-center justify-center">
+                      <IconComponent className={`h-6 w-6 ${colorClasses.split(' ')[0]} ${colorClasses.split(' ')[1]}`} />
+                    </div>
+                  </div>
+                  <div className="font-bold text-lg text-foreground mb-2">
+                    {feature.title}
+                  </div>
+                  <div className="text-sm text-muted-foreground dark:text-muted-foreground/90">
+                    {feature.desc}
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+            
+      {/* Community Chat Section - Hidden by default, shown when chat is open */}
+      {isChatOpen && (
+        <section className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-background rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b">
+              <h3 className="font-semibold flex items-center gap-2">
+                <MessageCircle className="w-5 h-5 text-amber-500" />
+                {t("home.cta.chat_community")}
+              </h3>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={() => setIsChatOpen(false)}
+                className="rounded-full"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="flex-1 overflow-hidden">
+              <ChatBox showLoginPrompt={true} />
+            </div>
+          </div>
+        </section>
+      )}
+            
+      {/* CTA Section with Unique Design */}
+      <section className="relative py-16 md:py-20">
+        <div className="absolute inset-0 -z-10 overflow-hidden">
+          <motion.div 
+            className="absolute inset-0 bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 dark:from-amber-600 dark:via-orange-600 dark:to-red-600"
+            animate={{
+              backgroundPosition: ["0% 0%", "100% 100%", "0% 0%"],
+            }}
+            transition={{
+              duration: 30,
+              repeat: Infinity,
+              ease: "linear"
+            }}
+          />
+          <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1IiBoZWlnaHQ9IjUiPgo8cmVjdCB3aWR0aD0iNSIgaGVpZ2h0PSI1IiBmaWxsPSIjZmZmIi8+CjxwYXRoIGQ9Ik0wIDVMNSAwWk02IDRMNCA2Wk0tMSAxTDEgLTFaIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMSIvPgo8L3N2Zz4=')] opacity-10 dark:opacity-5"></div>
+          <div className="absolute top-0 left-0 w-full h-full">
+            <motion.div 
+              className="absolute top-1/4 left-1/4 w-64 h-64 rounded-full bg-white/10 blur-3xl dark:bg-white/5"
+              animate={{
+                x: [0, 30, 0],
+                y: [0, -20, 0],
+              }}
+              transition={{
+                duration: 15,
+                repeat: Infinity,
+                ease: "easeInOut"
+              }}
+            />
+            <motion.div 
+              className="absolute bottom-1/3 right-1/4 w-72 h-72 rounded-full bg-white/10 blur-3xl dark:bg-white/5"
+              animate={{
+                x: [0, -20, 0],
+                y: [0, 30, 0],
+              }}
+              transition={{
+                duration: 18,
+                repeat: Infinity,
+                ease: "easeInOut"
+              }}
+            />
+            <motion.div 
+              className="absolute top-1/2 left-1/2 w-40 h-40 rounded-full bg-amber-300/5 blur-3xl"
+              animate={{
+                scale: [1, 1.3, 1],
+                opacity: [0.05, 0.1, 0.05],
+              }}
+              transition={{
+                duration: 10,
+                repeat: Infinity,
+                ease: "easeInOut"
+              }}
+            />
+            {/* Floating moving elements in CTA */}
+            <motion.div
+              className="absolute top-1/3 left-1/5 w-3 h-3 rounded-full bg-white opacity-40"
+              animate={{
+                y: [0, -60, 0],
+                x: [0, 40, 0],
+              }}
+              transition={{
+                duration: 7,
+                repeat: Infinity,
+                ease: "easeInOut"
+              }}
+            />
+            <motion.div
+              className="absolute bottom-1/3 right-1/4 w-4 h-4 rounded-full bg-amber-200 opacity-30"
+              animate={{
+                y: [0, 80, 0],
+                x: [0, -60, 0],
+              }}
+              transition={{
+                duration: 9,
+                repeat: Infinity,
+                ease: "easeInOut"
+              }}
+            />
+          </div>
+        </div>
+        
+        <div className="container relative">
+          <div className="mx-auto max-w-4xl text-center">
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
+              viewport={{ once: true }}
+            >
+              <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-4 text-slate-900 dark:text-amber-50 drop-shadow-md">
+                {t("home.cta.title")}
+              </h2>
+              <p className="text-base md:text-lg text-slate-900 dark:text-amber-200 max-w-2xl mx-auto mb-8 drop-shadow-md">
+                {t("home.cta.subtitle")}
+              </p>
+              
+              <div className="flex flex-col sm:flex-row justify-center gap-3">
+                <Button 
+                  size="lg" 
+                  className="rounded-full bg-white text-amber-600 hover:bg-amber-50 shadow-lg hover:shadow-xl transition-all text-base font-bold px-8 py-5 relative overflow-hidden border border-amber-200 dark:border-amber-300/30"
+                  onClick={() => navigate('/auth?tab=signup')}
+                >
+                  <div className="absolute inset-0 bg-gradient-to-r from-white/30 to-transparent opacity-50"></div>
+                  <User className="w-5 h-5 mr-2 relative z-10" />
+                  <span className="relative z-10">{t("home.cta.free_account")}</span>
+                </Button>
+                <Button 
+                  size="lg" 
+                  variant="outline" 
+                  className="rounded-full border-2 border-slate-900 text-slate-900 hover:bg-slate-900/20 shadow-lg hover:shadow-xl transition-all text-base font-bold px-6 py-5 relative overflow-hidden bg-white/30 backdrop-blur-sm dark:bg-white/5 dark:border-white/30 dark:hover:bg-white/10 dark:text-white dark:hover:text-white"
+                  onClick={() => navigate('/jobs')}
+                >
+                  <div className="absolute inset-0 bg-gradient-to-r from-white/30 to-transparent opacity-30"></div>
+                  <Briefcase className="w-5 h-5 mr-2 relative z-10" />
+                  <span className="relative z-10">{t("home.cta.explore_jobs")}</span>
+                </Button>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+      
+      {/* Floating Chat Button with Notification Badge */}
+      {user && token && (
+        <div 
+          ref={elementRef as React.RefObject<HTMLDivElement>}
+          className={`fixed cursor-move rounded-full shadow-lg z-40 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white ${isMobile ? 'p-1.5' : 'p-2'} ${isDragging ? 'ring-2 ring-amber-300 ring-opacity-50 scale-105' : ''}`}
+          style={{
+            left: `${position.x}px`,
+            top: `${position.y}px`,
+            transition: isDragging ? 'none' : 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+          }}
+          onMouseDown={handleMouseDown}
+          onTouchStart={handleTouchStart}
+        >
+          <Button
+            className={`rounded-full bg-transparent hover:bg-transparent shadow-none relative ${isMobile ? 'p-1' : 'p-1.5'}`}
+            size="icon"
+            onClick={() => setIsChatOpen(!isChatOpen)}
+            aria-label="Open chat"
+          >
+            <MessageCircle className={`${isMobile ? 'h-3.5 w-3.5' : 'h-4 w-4'}`} />
+            {unreadMessages > 0 && (
+              <Badge className={`absolute bg-red-500 text-white rounded-full flex items-center justify-center p-0 ${isMobile ? 'top-0 right-0 h-2.5 w-2.5 text-[6px]' : '-top-1 -right-1 h-3 w-3 text-[8px]'}`}>
+                {unreadMessages > 9 ? '9+' : unreadMessages}
+              </Badge>
+            )}
+            {/* Drag handle indicator */}
+            <div className={`absolute rounded-full bg-white/30 border border-white/50 ${isMobile ? 'bottom-0 right-0 w-1 h-1' : '-bottom-0 -right-0 w-1.5 h-1.5'}`}></div>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

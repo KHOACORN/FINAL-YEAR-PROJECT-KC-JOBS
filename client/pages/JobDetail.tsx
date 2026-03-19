@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -32,7 +33,8 @@ import {
   CheckCircle2,
   Upload,
   FileText,
-  Loader2
+  Loader2,
+  Share2
 } from 'lucide-react';
 import { jobsApi, authApi, userApi, applicationsApi } from '@/lib/api';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -85,7 +87,7 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: "ADMIN" | "EMPLOYER" | "CANDIDATE";
+  role: "ADMIN" | "EMPLOYER" | "CANDIDATE" | "GUEST";
 }
 
 const jobTypeLabels = {
@@ -106,6 +108,7 @@ const experienceLevelLabels = {
 };
 
 export default function JobDetail() {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   
@@ -137,19 +140,35 @@ export default function JobDetail() {
 
       try {
         setLoading(true);
+        console.log('[DEBUG] Fetching job detail for ID:', id);
         const response = await jobsApi.getById(id);
+        console.log('[DEBUG] Job detail response:', response);
         setJob(response);
         
-        // Load job image from localStorage
-        const storedJobImage = localStorage.getItem(`jobImage_${id}`);
-        if (storedJobImage) {
-          setJobImage(storedJobImage);
+        // Priority 1: Load job image from API response
+        if (response.imageUrl) {
+          setJobImage(response.imageUrl);
+          console.log('[DEBUG] Using job image from API:', response.imageUrl);
+        } else {
+          // Priority 2: Try to load from localStorage
+          const storedJobImage = localStorage.getItem(`jobImage_${id}`);
+          if (storedJobImage) {
+            setJobImage(storedJobImage);
+            console.log('[DEBUG] Using job image from localStorage');
+          } else {
+            // Priority 3: No job image available
+            setJobImage(null);
+            console.log('[DEBUG] No job image available');
+          }
         }
         
         // Load company image from localStorage using company name as key
         const storedCompanyImage = localStorage.getItem(`companyImage_${response.company.name}`);
         if (storedCompanyImage) {
           setCompanyImage(storedCompanyImage);
+          console.log('[DEBUG] Company image loaded from localStorage');
+        } else {
+          setCompanyImage(null);
         }
       } catch (err) {
         console.error('Error fetching job:', err);
@@ -167,7 +186,10 @@ export default function JobDetail() {
     const fetchUser = async () => {
       try {
         const response = await authApi.getMe();
-        setUser(response as User);
+        
+        // Extract user data from response (handle different API response structures)
+        const userData = (response as any)?.user || (response as any)?.data || response;
+        setUser(userData as User);
       } catch (err) {
         console.error('Error fetching user:', err);
       }
@@ -195,14 +217,14 @@ export default function JobDetail() {
   const handleApplyClick = () => {
     // Check if user is logged in
     if (!user) {
-      alert('Vui lòng đăng nhập để ứng tuyển!');
+      alert(t('job_detail.login_to_apply'));
       // navigate('/login')
       return;
     }
 
     // Check if user has CVs
     if (!cvs || cvs.length === 0) {
-      alert('Vui lòng upload CV trước khi ứng tuyển!');
+      alert(t('job_detail.upload_cv_to_apply'));
       // navigate('/profile/cv')
       return;
     }
@@ -213,7 +235,7 @@ export default function JobDetail() {
 
   const handleSubmitApplication = async () => {
     if (!selectedCvId) {
-      alert('Vui lòng chọn CV!');
+      alert(t('job_detail.select_cv_to_apply'));
       return;
     }
 
@@ -230,14 +252,14 @@ export default function JobDetail() {
 
       setApplied(true);
       setShowApplyDialog(false);
-      alert('✅ Ứng tuyển thành công! Chúc bạn may mắn!');
+      alert(t('job_detail.apply_success'));
       
       // Reset form
       setSelectedCvId('');
       setCoverNote('');
     } catch (error) {
       console.error('Error submitting application:', error);
-      alert(`❌ ${error instanceof Error ? error.message : 'Có lỗi xảy ra. Vui lòng thử lại!'}`);
+      alert(`${t('job_detail.error_prefix')} ${error instanceof Error ? error.message : t('job_detail.generic_error')}`);
     } finally {
       setApplying(false);
     }
@@ -251,23 +273,23 @@ export default function JobDetail() {
       setCvs([...cvs, newCV]);
       setSelectedCvId(newCV.id);
       
-      alert('✅ Upload CV thành công!');
+      alert(t('job_detail.cv_upload_success'));
       setShowUploadCV(false);
     } catch (error) {
       console.error('Error uploading CV:', error);
-      alert('❌ Upload thất bại. Vui lòng thử lại!');
+      alert(`${t('job_detail.error_prefix')} ${t('job_detail.cv_upload_failed')}`);
     } finally {
       setUploadingCV(false);
     }
   };
 
   const formatSalary = (min?: number, max?: number) => {
-    if (!min && !max) return 'Thỏa thuận';
+    if (!min && !max) return t('job_detail.negotiable');
     if (min && max) {
       return `${min.toLocaleString('vi-VN')} - ${max.toLocaleString('vi-VN')} VND`;
     }
-    if (min) return `Từ ${min.toLocaleString('vi-VN')} VND`;
-    if (max) return `Đến ${max.toLocaleString('vi-VN')} VND`;
+    if (min) return `${t('job_detail.from')} ${min.toLocaleString('vi-VN')} VND`;
+    if (max) return `${t('job_detail.to')} ${max.toLocaleString('vi-VN')} VND`;
   };
 
   const formatDate = (dateString?: string | Date) => {
@@ -286,7 +308,7 @@ export default function JobDetail() {
       <div className="container mx-auto px-4 py-8 max-w-5xl">
         <div className="flex justify-center items-center min-h-[400px]">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <span className="ml-2 text-muted-foreground">Đang tải...</span>
+          <span className="ml-2 text-muted-foreground">{t('job_detail.loading')}</span>
         </div>
       </div>
     );
@@ -302,16 +324,16 @@ export default function JobDetail() {
           onClick={() => navigate('/jobs')}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Quay lại danh sách
+          {t('job_detail.back_to_list')}
         </Button>
         <Card>
           <CardContent className="py-12 text-center">
             <Briefcase className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-lg font-medium mb-2">
-              {error || 'Không tìm thấy công việc'}
+              {error || t('job_detail.job_not_found')}
             </h3>
             <Button onClick={() => navigate('/jobs')} className="mt-4">
-              Xem danh sách công việc
+              {t('job_detail.view_job_list')}
             </Button>
           </CardContent>
         </Card>
@@ -327,16 +349,16 @@ export default function JobDetail() {
         onClick={() => navigate('/jobs')}
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Quay lại danh sách
+        {t('job_detail.back_to_list')}
       </Button>
 
       <Card className="mb-6 border border-slate-200/50 dark:border-slate-700">
         <CardHeader>
           <div className="flex items-start justify-between gap-4">
-            {companyImage ? (
+            {jobImage ? (
               <Avatar className="w-20 h-20 rounded-lg border border-slate-200/50 dark:border-slate-700">
                 <AvatarImage 
-                  src={companyImage} 
+                  src={jobImage} 
                   alt={job.company.name}
                   className="object-cover rounded-lg"
                 />
@@ -344,10 +366,10 @@ export default function JobDetail() {
                   {job.company.name.charAt(0).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
-            ) : jobImage ? (
+            ) : companyImage ? (
               <Avatar className="w-20 h-20 rounded-lg border border-slate-200/50 dark:border-slate-700">
                 <AvatarImage 
-                  src={jobImage} 
+                  src={companyImage} 
                   alt={job.company.name}
                   className="object-cover rounded-lg"
                 />
@@ -382,18 +404,27 @@ export default function JobDetail() {
               </div>
             </div>
             <Button 
-              size="lg" 
-              onClick={handleApplyClick}
-              disabled={applied}
+              size="lg"
+              variant="outline"
+              className="hidden sm:flex"
+              onClick={() => {
+                navigator.clipboard.writeText(window.location.href);
+                alert(t('job_detail.link_copied'));
+              }}
             >
-              {applied ? (
-                <>
-                  <CheckCircle2 className="mr-2 h-5 w-5" />
-                  Đã ứng tuyển
-                </>
-              ) : (
-                'Ứng tuyển ngay'
-              )}
+              <Share2 className="mr-2 h-5 w-5" />
+              {t('job_detail.share')}
+            </Button>
+            <Button
+              size="icon"
+              variant="outline"
+              className="sm:hidden flex"
+              onClick={() => {
+                navigator.clipboard.writeText(window.location.href);
+                alert(t('job_detail.link_copied'));
+              }}
+            >
+              <Share2 className="h-5 w-5" />
             </Button>
           </div>
         </CardHeader>
@@ -405,7 +436,7 @@ export default function JobDetail() {
               <CardContent className="pt-6">
                 <div className="flex items-center gap-2 mb-2">
                   <Briefcase className="h-5 w-5 text-primary" />
-                  <span className="text-sm text-muted-foreground">Loại hình</span>
+                  <span className="text-sm text-muted-foreground">{t('job_detail.job_type_label')}</span>
                 </div>
                 <p className="font-semibold">{jobTypeLabels[job.type]}</p>
               </CardContent>
@@ -415,10 +446,10 @@ export default function JobDetail() {
               <CardContent className="pt-6">
                 <div className="flex items-center gap-2 mb-2">
                   <TrendingUp className="h-5 w-5 text-primary" />
-                  <span className="text-sm text-muted-foreground">Kinh nghiệm</span>
+                  <span className="text-sm text-muted-foreground">{t('job_detail.experience_label')}</span>
                 </div>
                 <p className="font-semibold">
-                  {job.experienceLevel ? experienceLevelLabels[job.experienceLevel] : 'Không yêu cầu'}
+                  {job.experienceLevel ? experienceLevelLabels[job.experienceLevel] : t('job_detail.no_experience_required')}
                 </p>
               </CardContent>
             </Card>
@@ -427,7 +458,7 @@ export default function JobDetail() {
               <CardContent className="pt-6">
                 <div className="flex items-center gap-2 mb-2">
                   <DollarSign className="h-5 w-5 text-primary" />
-                  <span className="text-sm text-muted-foreground">Mức lương</span>
+                  <span className="text-sm text-muted-foreground">{t('job_detail.salary_label')}</span>
                 </div>
                 <p className="font-semibold text-sm">
                   {formatSalary(job.salaryMin, job.salaryMax)}
@@ -439,10 +470,10 @@ export default function JobDetail() {
               <CardContent className="pt-6">
                 <div className="flex items-center gap-2 mb-2">
                   <Calendar className="h-5 w-5 text-primary" />
-                  <span className="text-sm text-muted-foreground">Hạn nộp</span>
+                  <span className="text-sm text-muted-foreground">{t('job_detail.deadline_label')}</span>
                 </div>
                 <p className="font-semibold text-sm">
-                  {formatDate(job.deadline) || 'Không giới hạn'}
+                  {formatDate(job.deadline) || t('job_detail.no_deadline')}
                 </p>
               </CardContent>
             </Card>
@@ -455,7 +486,7 @@ export default function JobDetail() {
             <div>
               <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5" />
-                Kỹ năng yêu cầu
+                {t('job_detail.required_skills')}
               </h3>
               <div className="flex flex-wrap gap-2">
                 {job.skills.map((skill) => (
@@ -470,7 +501,7 @@ export default function JobDetail() {
           {/* Industry */}
           {job.industry && (
             <div>
-              <h3 className="text-lg font-semibold mb-3">Ngành nghề</h3>
+              <h3 className="text-lg font-semibold mb-3">{t('job_detail.industry')}</h3>
               <Badge variant="outline">{job.industry.name}</Badge>
             </div>
           )}
@@ -479,7 +510,7 @@ export default function JobDetail() {
 
           {/* Description */}
           <div>
-            <h3 className="text-lg font-semibold mb-3">Mô tả công việc</h3>
+            <h3 className="text-lg font-semibold mb-3">{t('job_detail.job_description')}</h3>
             <div className="prose prose-sm dark:prose-invert max-w-none">
               <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">
                 {job.description}
@@ -491,9 +522,10 @@ export default function JobDetail() {
 
           {/* Company Info */}
           <div>
-            <h3 className="text-lg font-semibold mb-3">Về công ty</h3>
+            <h3 className="text-lg font-semibold mb-3">{t('job_detail.about_company')}</h3>
             <div className="bg-muted/50 rounded-lg p-4 border border-slate-200/50 dark:border-slate-700">
               <div className="flex items-start gap-4 mb-3">
+                {/* Show company image in company section */}
                 {companyImage ? (
                   <Avatar className="w-16 h-16 rounded-lg border border-slate-200/50 dark:border-slate-700">
                     <AvatarImage 
@@ -511,6 +543,18 @@ export default function JobDetail() {
                     alt={job.company.name}
                     className="w-16 h-16 rounded object-cover border border-slate-200/50 dark:border-slate-700"
                   />
+                ) : jobImage ? (
+                  // Fallback to job image if no company image available
+                  <Avatar className="w-16 h-16 rounded-lg border border-slate-200/50 dark:border-slate-700">
+                    <AvatarImage 
+                      src={jobImage} 
+                      alt={job.company.name}
+                      className="object-cover rounded-lg"
+                    />
+                    <AvatarFallback className="bg-gradient-to-br from-primary/10 to-primary/5 rounded-lg border border-slate-200/50 dark:border-slate-700">
+                      {job.company.name.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
                 ) : (
                   <div className="w-16 h-16 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center border border-slate-200/50 dark:border-slate-700">
                     <Building2 className="h-8 w-8 text-primary" />
@@ -538,24 +582,26 @@ export default function JobDetail() {
             </div>
           </div>
 
-          {/* Apply Button */}
-          <div className="flex justify-center pt-4">
-            <Button 
-              size="lg" 
-              className="w-full md:w-auto" 
-              onClick={handleApplyClick}
-              disabled={applied}
-            >
-              {applied ? (
-                <>
-                  <CheckCircle2 className="mr-2 h-5 w-5" />
-                  Đã ứng tuyển
-                </>
-              ) : (
-                'Ứng tuyển ngay'
-              )}
-            </Button>
-          </div>
+          {/* Apply Button - Only show for CANDIDATE role */}
+          {user?.role === 'CANDIDATE' && (
+            <div className="flex justify-center pt-4">
+              <Button 
+                size="lg" 
+                className="w-full md:w-auto" 
+                onClick={handleApplyClick}
+                disabled={applied}
+              >
+                {applied ? (
+                  <>
+                    <CheckCircle2 className="mr-2 h-5 w-5" />
+                    {t('job_detail.applied')}
+                  </>
+                ) : (
+                  t('job_detail.apply_now')
+                )}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -563,9 +609,9 @@ export default function JobDetail() {
       <Dialog open={showApplyDialog} onOpenChange={setShowApplyDialog}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Ứng tuyển: {job.title}</DialogTitle>
+            <DialogTitle>{t('job_detail.apply_title', { title: job.title })}</DialogTitle>
             <DialogDescription>
-              Vui lòng chọn CV và nhập thư giới thiệu (không bắt buộc)
+              {t('job_detail.apply_description')}
             </DialogDescription>
           </DialogHeader>
 
@@ -574,11 +620,11 @@ export default function JobDetail() {
             <div className="space-y-2">
               <Label htmlFor="cv-select">
                 <FileText className="inline h-4 w-4 mr-1" />
-                Chọn CV <span className="text-destructive">*</span>
+                {t('job_detail.select_cv')} <span className="text-destructive">*</span>
               </Label>
               <Select value={selectedCvId} onValueChange={setSelectedCvId}>
                 <SelectTrigger id="cv-select">
-                  <SelectValue placeholder="-- Chọn CV --" />
+                  <SelectValue placeholder={`-- ${t('job_detail.select_cv')} --`} />
                 </SelectTrigger>
                 <SelectContent>
                   {cvs.map((cv) => (
@@ -595,13 +641,13 @@ export default function JobDetail() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Chưa có CV?{' '}
+                {t('job_detail.no_cv')}{' '}
                 <button
                   type="button"
                   onClick={() => setShowUploadCV(true)}
                   className="text-primary hover:underline focus:outline-none"
                 >
-                  Upload CV mới
+                  {t('job_detail.upload_new_cv')}
                 </button>
               </p>
             </div>
@@ -609,18 +655,18 @@ export default function JobDetail() {
             {/* Cover Letter */}
             <div className="space-y-2">
               <Label htmlFor="cover-note">
-                Thư giới thiệu (không bắt buộc)
+                {t('job_detail.cover_letter')}
               </Label>
               <Textarea
                 id="cover-note"
-                placeholder="Giới thiệu về bản thân, kinh nghiệm và lý do bạn phù hợp với vị trí này..."
+                placeholder={t('job_detail.cover_letter_placeholder')}
                 value={coverNote}
                 onChange={(e) => setCoverNote(e.target.value)}
                 rows={5}
                 maxLength={1000}
               />
               <p className="text-xs text-muted-foreground text-right">
-                {coverNote.length}/1000 ký tự
+                {coverNote.length}/1000 {t('job_detail.characters')}
               </p>
             </div>
           </div>
@@ -631,7 +677,7 @@ export default function JobDetail() {
               onClick={() => setShowApplyDialog(false)}
               disabled={applying}
             >
-              Hủy
+              {t('job_detail.cancel')}
             </Button>
             <Button
               onClick={handleSubmitApplication}
@@ -640,12 +686,12 @@ export default function JobDetail() {
               {applying ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Đang gửi...
+                  {t('job_detail.sending')}
                 </>
               ) : (
                 <>
                   <Upload className="mr-2 h-4 w-4" />
-                  Gửi hồ sơ
+                  {t('job_detail.submit_application')}
                 </>
               )}
             </Button>
@@ -655,16 +701,16 @@ export default function JobDetail() {
 
       {/* Posted Date */}
       <p className="text-sm text-muted-foreground text-center">
-        Đăng ngày: {formatDate(job.createdAt)}
+        {t('job_detail.posted_date', { date: formatDate(job.createdAt) })}
       </p>
 
       {/* Upload CV Dialog */}
       <Dialog open={showUploadCV} onOpenChange={setShowUploadCV}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Upload CV mới</DialogTitle>
+            <DialogTitle>{t('job_detail.upload_new_cv')}</DialogTitle>
             <DialogDescription>
-              Chọn file CV của bạn (PDF, DOC, DOCX - Tối đa 5MB)
+              {t('job_detail.file_description')}
             </DialogDescription>
           </DialogHeader>
 
@@ -679,7 +725,7 @@ export default function JobDetail() {
                   const file = e.target.files?.[0];
                   if (file) {
                     if (file.size > 5 * 1024 * 1024) {
-                      alert('File quá lớn! Vui lòng chọn file nhỏ hơn 5MB');
+                      alert(t('job_detail.file_too_large'));
                       return;
                     }
                     handleUploadCV(file);
@@ -694,14 +740,14 @@ export default function JobDetail() {
                 {uploadingCV ? (
                   <>
                     <Loader2 className="h-12 w-12 text-primary animate-spin" />
-                    <p className="text-sm font-medium">Đang upload...</p>
+                    <p className="text-sm font-medium">{t('job_detail.uploading')}</p>
                   </>
                 ) : (
                   <>
                     <Upload className="h-12 w-12 text-muted-foreground" />
-                    <p className="text-sm font-medium">Click để chọn file</p>
+                    <p className="text-sm font-medium">{t('job_detail.click_to_select')}</p>
                     <p className="text-xs text-muted-foreground">
-                      hoặc kéo thả file vào đây
+                      {t('job_detail.drag_drop')}
                     </p>
                   </>
                 )}
@@ -715,7 +761,7 @@ export default function JobDetail() {
               onClick={() => setShowUploadCV(false)}
               disabled={uploadingCV}
             >
-              Hủy
+              {t('job_detail.cancel')}
             </Button>
           </DialogFooter>
         </DialogContent>

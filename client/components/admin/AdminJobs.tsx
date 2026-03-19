@@ -68,6 +68,25 @@ export default function AdminJobs() {
     fetchJobs();
   }, [currentPage, typeFilter, statusFilter]);
 
+  // Add effect to refresh jobs when navigating back from create page
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      // This will trigger when component mounts/unmounts
+      fetchJobs();
+    };
+    
+    // Call it immediately when component mounts
+    handleBeforeUnload();
+    
+    // Listen for beforeunload event
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    
+    // Cleanup
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
+
   const fetchJobs = async () => {
     try {
       setLoading(true);
@@ -386,7 +405,10 @@ export default function AdminJobs() {
             {t('admin.jobs.subtitle')}
           </p>
         </div>
-        <Button className={cn(touch.button, "w-full sm:w-auto")}>
+        <Button 
+          className={cn(touch.button, "w-full sm:w-auto")}
+          onClick={() => navigate('/admin/jobs/new')}
+        >
           <Plus className="h-4 w-4 mr-2" />
           {t('admin.jobs.add_new')}
         </Button>
