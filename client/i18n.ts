@@ -82,10 +82,14 @@ const resources = {
           "refresh": "Refresh Data",
           "stats": {
             "total_users": "Total Users",
+            "total_jobs": "Total Jobs",
             "active_jobs": "Active Jobs",
             "companies": "Companies",
             "applications": "Applications",
-            "pending_reviews": "Pending Reviews"
+            "pending_reviews": "Pending Reviews",
+            "job_status": "Job Status",
+            "approved": "Approved",
+            "rejected": "Rejected"
           },
           "error": {
             "title": "Error Loading Dashboard",
@@ -1322,10 +1326,14 @@ const resources = {
           "refresh": "Làm mới dữ liệu",
           "stats": {
             "total_users": "Tổng số người dùng",
+            "total_jobs": "Tổng số việc làm",
             "active_jobs": "Việc làm đang tuyển",
             "companies": "Công ty",
             "applications": "Đơn ứng tuyển",
-            "pending_reviews": "Chờ xét duyệt"
+            "pending_reviews": "Chờ xét duyệt",
+            "job_status": "Trạng thái việc làm",
+            "approved": "Đã duyệt",
+            "rejected": "Từ chối"
           },
           "error": {
             "title": "Lỗi tải bảng điều khiển",

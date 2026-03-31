@@ -318,13 +318,13 @@ export const applicationsApi = {
 export const skillsApi = {
   getAll: (params?: { category?: string; search?: string }) => {
     const query = new URLSearchParams(params as any).toString();
-    return apiFetch<{ data: any[] }>(`/skills?${query}`).catch(error => {
+    return apiFetch<{ data: any[]; skills: any[] }>(`/skills?${query}`).catch(error => {
       console.error('Skills getAll API error:', error);
-      return { data: [] }; // Return empty array as fallback
+      return { data: [], skills: [] }; // Return empty array as fallback
     });
   },
 
-  getById: (id: string) => apiFetch<{ data: any }>(`/skills/${id}`).catch(error => {
+  getById: (id: string) => apiFetch<{ data: any; skills?: any }>(`/skills/${id}`).catch(error => {
       console.error('Skills getById API error:', error);
       throw error;
   }),

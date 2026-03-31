@@ -422,7 +422,7 @@ const MOCK_COURSES = [
     students: 1100,
     price: 1700000,
     originalPrice: 2800000,
-    image: "https://online.unicode.vn/storage/images/python-cho-khoa-hoc-du-lich.jpg",
+    image: "https://cdn.mcivietnam.com/nhanvien/media/post/uploads/2021/08/B%E1%BA%A3n-sao-c%E1%BB%A7a-IT-Business-analyst-min.png",
     description: "Khóa học Python chuyên sâu cho phân tích dữ liệu và machine learning.",
     tags: ["Python", "Data Science", "Machine Learning"],
     rating: 4.8,

@@ -16,7 +16,12 @@ const jobSchema = z.object({
   imageUrl: z.string().optional(), // Add imageUrl field for job-specific image
   deadline: z.string().datetime().optional(),
   industryId: z.string().optional(),
-  skills: z.array(z.string()).optional(),
+  skills: z.union([z.array(z.string()), z.string()]).transform((val) => {
+    if (typeof val === 'string') {
+      return val.split(',').map(s => s.trim()).filter(s => s.length > 0);
+    }
+    return val;
+  }).optional(),
   company: z.string().optional(), // Add optional company field for association
 });
 
@@ -124,6 +129,8 @@ export const getJobs: RequestHandler = async (req, res) => {
             id: true,
             name: true,
             logoUrl: true,
+            location: true,
+            industry: true,
           },
         },
         industry: {
@@ -137,16 +144,26 @@ export const getJobs: RequestHandler = async (req, res) => {
             skill: true,
           },
         },
+        applications: {
+          select: {
+            id: true,
+          },
+        },
       },
       skip,
       take: limitNum,
       orderBy: { createdAt: 'desc' },
     });
 
-    // Format the response
+    // Format the response with additional fields
     const formattedJobs = jobs.map(job => ({
       ...job,
       skills: job.skills.map(js => js.skill),
+      salaryRange: job.salaryMin && job.salaryMax 
+        ? `${(job.salaryMin / 1000).toFixed(0)}k - ${(job.salaryMax / 1000).toFixed(0)}k USD`
+        : 'Thỏa thuận',
+      applicantsCount: job.applications.length,
+      postedAt: job.createdAt,
     }));
 
     return res.json({
@@ -325,8 +342,41 @@ export const createJob: RequestHandler = async (req, res) => {
     });
 
     // Add skills if provided
+    console.log('[DEBUG] Skills received (before transform):', req.body.skills);
+    console.log('[DEBUG] Skills after validation:', skills);
     if (skills && skills.length > 0) {
-      const skillConnections = skills.map(skillId => ({
+      console.log('[DEBUG] Creating JobSkill relationships for', skills.length, 'skills');
+
+      // Accept both Skill IDs (cuid) and Skill names from clients.
+      // - If an item matches an existing Skill.id => use it.
+      // - Otherwise treat it as a Skill.name and upsert.
+      const uniqueInputs = Array.from(
+        new Set(skills.map((s) => (typeof s === "string" ? s.trim() : "")).filter(Boolean))
+      );
+
+      const maybeExistingById = await prisma.skill.findMany({
+        where: { id: { in: uniqueInputs } },
+        select: { id: true, name: true },
+      });
+      const existingIdSet = new Set(maybeExistingById.map((s) => s.id));
+
+      const skillIds: string[] = [];
+      for (const input of uniqueInputs) {
+        if (existingIdSet.has(input)) {
+          skillIds.push(input);
+          continue;
+        }
+
+        const upserted = await prisma.skill.upsert({
+          where: { name: input },
+          update: {},
+          create: { name: input },
+          select: { id: true },
+        });
+        skillIds.push(upserted.id);
+      }
+
+      const skillConnections = skillIds.map((skillId) => ({
         skillId,
         jobId: job.id,
       }));
@@ -334,6 +384,9 @@ export const createJob: RequestHandler = async (req, res) => {
       await prisma.jobSkill.createMany({
         data: skillConnections,
       });
+      console.log('[DEBUG] Successfully created JobSkill relationships');
+    } else {
+      console.log('[DEBUG] No skills provided or empty skills array');
     }
 
     console.log('✅ [CREATE JOB] Job created successfully:', job.id);
@@ -378,6 +431,11 @@ export const updateJob: RequestHandler = async (req, res) => {
     const { id } = req.params;
     const user = (req as any).user as { userId: string, email: string, role: string };
     
+    console.log('[UPDATE JOB] === START ===');
+    console.log('[UPDATE JOB] Job ID:', id);
+    console.log('[UPDATE JOB] User:', user);
+    console.log('[UPDATE JOB] Request body:', JSON.stringify(req.body, null, 2));
+    
     // Find the job
     const job = await prisma.job.findUnique({
       where: { id },
@@ -385,6 +443,7 @@ export const updateJob: RequestHandler = async (req, res) => {
     });
 
     if (!job) {
+      console.error('[UPDATE JOB] Job not found:', id);
       return res.status(404).json({ error: 'Job not found' });
     }
 
@@ -397,21 +456,74 @@ export const updateJob: RequestHandler = async (req, res) => {
     // Check if user has access to the company
     const hasCompanyAccess = employer?.userCompanies?.some(uc => uc.company.id === job.companyId);
     if (user.role !== 'ADMIN' && !hasCompanyAccess) {
+      console.error('[UPDATE JOB] Unauthorized - User does not have access to this company');
       return res.status(403).json({ error: 'Not authorized to update this job' });
     }
 
     // Validate input
-    // Add company field to the partial schema
-    const updateSchema = jobSchema.partial().extend({
-      company: z.string().optional(),
+    // Create a more lenient schema for updates - handle empty strings and null values properly
+    const updateSchema = z.object({
+      title: z.string().min(3).optional().nullable(),
+      description: z.string().optional().nullable(),
+      location: z.string().optional().nullable(),
+      type: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "REMOTE"]).optional().nullable(),
+      experienceLevel: z.enum(["ENTRY", "JUNIOR", "MID", "SENIOR", "LEAD", "EXECUTIVE"]).optional().nullable(),
+      salaryMin: z.preprocess(
+        (val) => {
+          if (val === null || val === undefined || val === "") return undefined;
+          if (typeof val === "string") {
+            const num = parseFloat(val);
+            return isNaN(num) ? undefined : num;
+          }
+          return val;
+        },
+        z.number().optional()
+      ),
+      salaryMax: z.preprocess(
+        (val) => {
+          if (val === null || val === undefined || val === "") return undefined;
+          if (typeof val === "string") {
+            const num = parseFloat(val);
+            return isNaN(num) ? undefined : num;
+          }
+          return val;
+        },
+        z.number().optional()
+      ),
+      imageUrl: z.string().optional().nullable(),
+      deadline: z.string().datetime().optional().nullable(),
+      industryId: z.string().optional().nullable(),
+      skills: z.union([z.array(z.string()), z.string()]).transform((val) => {
+        if (typeof val === 'string') {
+          return val.split(',').map(s => s.trim()).filter(s => s.length > 0);
+        }
+        return val;
+      }).optional(),
+      company: z.string().optional().nullable(),
     });
     
     const parsed = updateSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.flatten() });
+      console.error('[UPDATE JOB] Validation error:', parsed.error.flatten());
+      console.error('[UPDATE JOB] Field errors:', JSON.stringify(parsed.error.flatten().fieldErrors, null, 2));
+      console.error('[UPDATE JOB] Form errors:', JSON.stringify(parsed.error.flatten().formErrors, null, 2));
+      console.error('[UPDATE JOB] Request body:', JSON.stringify(req.body, null, 2));
+      
+      // Return more detailed error message
+      const errorMessages = Object.entries(parsed.error.flatten().fieldErrors)
+        .map(([field, errors]) => `${field}: ${errors?.join(', ')}`)
+        .join('; ');
+      
+      return res.status(400).json({ 
+        error: 'Validation failed',
+        details: parsed.error.flatten(),
+        message: errorMessages || 'Invalid data format'
+      });
     }
 
+    console.log('[UPDATE JOB] Validation passed!');
     const { skills, industryId, deadline, company: companyName, imageUrl, ...jobData } = parsed.data;
+    console.log('[UPDATE JOB] Parsed data:', JSON.stringify(jobData, null, 2));
 
     // Build update data object - Handle optional fields properly
     const updateData: any = { ...jobData };
@@ -431,28 +543,53 @@ export const updateJob: RequestHandler = async (req, res) => {
       updateData.imageUrl = imageUrl ?? null;
     }
 
+    console.log('[UPDATE JOB] Final update data:', JSON.stringify(updateData, null, 2));
+
     // Update job
     const updatedJob = await prisma.job.update({
       where: { id },
       data: updateData,
     });
 
+    console.log('[UPDATE JOB] Job updated successfully:', updatedJob.id);
+
     // Update skills if provided
     if (skills && skills.length > 0) {
-      // Delete existing skills
+      const uniqueInputs = Array.from(
+        new Set(skills.map((s) => (typeof s === "string" ? s.trim() : "")).filter(Boolean))
+      );
+
+      const maybeExistingById = await prisma.skill.findMany({
+        where: { id: { in: uniqueInputs } },
+        select: { id: true },
+      });
+      const existingIdSet = new Set(maybeExistingById.map((s) => s.id));
+
+      const skillIds: string[] = [];
+      for (const input of uniqueInputs) {
+        if (existingIdSet.has(input)) {
+          skillIds.push(input);
+          continue;
+        }
+
+        const upserted = await prisma.skill.upsert({
+          where: { name: input },
+          update: {},
+          create: { name: input },
+          select: { id: true },
+        });
+        skillIds.push(upserted.id);
+      }
+
+      // Replace existing skills
       await prisma.jobSkill.deleteMany({
         where: { jobId: id },
       });
 
-      // Add new skills
-      const skillConnections = skills.map(skillId => ({
-        skillId,
-        jobId: id,
-      }));
-
       await prisma.jobSkill.createMany({
-        data: skillConnections,
+        data: skillIds.map((skillId) => ({ skillId, jobId: id })),
       });
+      console.log('[UPDATE JOB] Skills updated');
     }
 
     return res.json({ 
@@ -463,8 +600,13 @@ export const updateJob: RequestHandler = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error updating job:', error);
-    return res.status(500).json({ error: 'Failed to update job' });
+    console.error('[UPDATE JOB] Error:', error);
+    console.error('[UPDATE JOB] Stack:', (error as Error).stack);
+    console.error('[UPDATE JOB] Error details:', JSON.stringify(error, null, 2));
+    return res.status(500).json({ 
+      error: 'Failed to update job',
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
   }
 };
 

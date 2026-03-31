@@ -43,7 +43,9 @@ const formSchema = (t: (key: string) => string, userHasCompany: boolean = false)
   z
     .object({
       title: z.string().min(5, "Tiêu đề phải có ít nhất 5 ký tự"),
-      company: z.string().optional(),
+      company: userHasCompany 
+        ? z.string().min(1, "Vui lòng chọn công ty")
+        : z.string().optional(),
       location: z.string().optional(),
       jobType: z.string({
         required_error: t("zod.errors.invalid_type_received_undefined"),
@@ -53,7 +55,7 @@ const formSchema = (t: (key: string) => string, userHasCompany: boolean = false)
       description: z.string().optional(),
       requirements: z.string().optional(),
       benefits: z.string().optional(),
-      skills: z.string().optional(),
+      skills: z.string().min(1, "Vui lòng nhập ít nhất 1 kỹ năng"), // Changed from optional to required
       contactEmail: z.string().email("Email không hợp lệ"),
       // Thêm trường URL ảnh công việc (tùy chọn)
       jobImageUrl: z.string().optional(),
@@ -98,6 +100,9 @@ export default function PostJob() {
   const [userCompanies, setUserCompanies] = useState<any[]>([]); // User's owned companies
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
   const [showCreateCompanyDialog, setShowCreateCompanyDialog] = useState(false);
+  
+  // Add state to track if user has ever had a company
+  const [hasLoadedCompanies, setHasLoadedCompanies] = useState(false);
 
   // State for edit mode
   const [isEditMode, setIsEditMode] = useState(false);
@@ -165,81 +170,104 @@ export default function PostJob() {
 
   // Fetch current user and their companies
   useEffect(() => {
-   const fetchUserData = async () => {
+    const fetchUserData = async () => {
       try {
+        console.log('[PostJob] 📡 Starting to fetch user data...');
+        
         // Fetch user
-       const userResponse: any = await authApi.getMe();
-        setUser(userResponse);
+        console.log('[PostJob] 👤 Calling authApi.getMe()...');
+        const userResponse: any = await authApi.getMe();
+        // Backend returns `{ user: {...} }` (see `/api/me`), but keep backward-compat just in case.
+        const me = userResponse?.user ?? userResponse;
+        console.log('[PostJob] ✅ User response:', userResponse);
+        console.log('[PostJob] 👤 User role:', me?.role);
+        setUser(me);
         
         // If user is EMPLOYER, get their owned companies
-        if (userResponse.role === 'EMPLOYER') {
-         const userOwnedCompanies: any = await userApi.getUserCompanies();
-          if (userOwnedCompanies.companies && userOwnedCompanies.companies.length > 0) {
+        if (me?.role === 'EMPLOYER') {
+          console.log('[PostJob] 💼 User is EMPLOYER, fetching companies...');
+          console.log('[PostJob] 📞 Calling userApi.getUserCompanies()...');
+          
+          const userOwnedCompanies: any = await userApi.getUserCompanies();
+          console.log('[PostJob] 🏢 Companies API response:', userOwnedCompanies);
+          console.log('[PostJob] 🏢 Companies array:', userOwnedCompanies.companies);
+          console.log('[PostJob] 🏢 Companies length:', userOwnedCompanies.companies?.length);
+          
+          if (userOwnedCompanies.companies && Array.isArray(userOwnedCompanies.companies) && userOwnedCompanies.companies.length > 0) {
+            console.log('[PostJob] ✅ Employer has companies! Setting state...');
+            console.log('[PostJob] 🏢 First company:', userOwnedCompanies.companies[0]);
             setUserCompanies(userOwnedCompanies.companies);
-            setSelectedCompanyId(userOwnedCompanies.companies[0].id);
-            setCompanySearch(userOwnedCompanies.companies[0].name);
+            const firstCompany = userOwnedCompanies.companies[0];
+            setSelectedCompanyId(firstCompany.id);
+            setCompanySearch(firstCompany.name);
+            setHasLoadedCompanies(true);
+            // Update form value when company is loaded
+            setTimeout(() => {
+              form.setValue('company', firstCompany.name);
+            }, 0);
+            console.log('[PostJob] ✅ Set first company:', firstCompany.name, '(ID:', firstCompany.id + ')');
           } else {
-            // Employer has no company - must create one first
-            console.log('Employer has no company, must create one first');
+            console.warn('[PostJob] ⚠️ Employer has NO companies in database');
+            console.warn('[PostJob] ⚠️ Response was:', JSON.stringify(userOwnedCompanies, null, 2));
+            setUserCompanies([]);
+            setHasLoadedCompanies(false);
           }
+        } else {
+          console.warn('[PostJob] ⚠️ User is not EMPLOYER, role:', me?.role);
+          setUserCompanies([]);
+          setHasLoadedCompanies(false);
         }
       } catch(err) {
-       console.error('Error fetching user:', err);
+        console.error('[PostJob] ❌ Error fetching user:', err);
+        console.error('[PostJob] ❌ Error details:', (err as Error).message);
+        setUserCompanies([]);
+        setHasLoadedCompanies(false);
       }
     };
 
     fetchUserData();
-  }, [user?.id]); // Refetch when user changes
+  }, []);
 
   // Search companies when typing - search ONLY in user's own companies
   useEffect(() => {
-   const delayDebounce = setTimeout(() => {
+    const delayDebounce = setTimeout(() => {
+      console.log('[PostJob Search] 🔍 companySearch:', companySearch);
+      console.log('[PostJob Search] 🏢 userCompanies:', userCompanies);
+      console.log('[PostJob Search] 🏢 userCompanies length:', userCompanies.length);
+      
       if (companySearch.trim()) {
         setIsSearching(true);
         // Search only in user's own companies
-        const filtered = userCompanies.filter(company =>
+        const filtered = userCompanies.filter(company => 
           company.name.toLowerCase().includes(companySearch.toLowerCase())
         );
-        setSearchResults(filtered.slice(0, 5)); // Limit to 5 results
-        setShowSearchResults(true);
+        console.log('[PostJob Search] ✅ Filtered results:', filtered);
+        setSearchResults(filtered);
+        setShowSearchResults(true); // Always show dropdown when has results
         setIsSearching(false);
       } else {
-        setSearchResults([]);
-        setShowSearchResults(false);
+        // Show all user's companies when no search term
+        console.log('[PostJob Search] 📋 Showing all companies');
+        setSearchResults(userCompanies);
+        setShowSearchResults(userCompanies.length > 0); // Show if has companies
+        setIsSearching(false);
       }
     }, 300); // 300ms debounce
 
-   return () => clearTimeout(delayDebounce);
+    return () => clearTimeout(delayDebounce);
   }, [companySearch, userCompanies]);
 
   // Update form resolver when userCompanies changes
   useEffect(() => {
-    form.reset({
-      title: "",
-      company: userCompanies.length > 0 ? userCompanies[0].name : "",
-      location: "",
-      jobType: "",
-      salaryMin: 0,
-      salaryMax: 0,
-      description: "",
-      requirements: "",
-      benefits: "",
-      skills: "",
-      contactEmail: "",
-      jobImageUrl: "",
-    });
-    
-    // Update resolver with new userCompanies status
-    form.reset({}, { 
-      keepValues: true,
-      keepDirty: true,
-      keepTouched: true,
-      keepErrors: true,
-      keepIsValid: true,
-      keepDefaultValues: false,
-      keepIsSubmitted: true,
-      keepSubmitCount: true
-    });
+    if (userCompanies.length > 0) {
+      console.log('[PostJob] 🔄 Updating form with user companies...');
+      // Set the first company as default
+      const firstCompany = userCompanies[0];
+      setSelectedCompanyId(firstCompany.id);
+      setCompanySearch(firstCompany.name);
+      form.setValue('company', firstCompany.name);
+      console.log('[PostJob] ✅ Form updated with company:', firstCompany.name);
+    }
   }, [userCompanies]);
 
   // Handle company logo upload
@@ -343,10 +371,10 @@ export default function PostJob() {
 
   // Khởi tạo form
   const form = useForm<z.infer<ReturnType<typeof formSchema>>>({
-    resolver: zodResolver(formSchema(t)),
+    resolver: zodResolver(formSchema(t, userCompanies.length > 0)),
     defaultValues: {
       title: "",
-      company: "", // Pre-fill company name if user has a company
+      company: userCompanies.length > 0 ? userCompanies[0].name : "",
       location: "",
       jobType: "",
       salaryMin: 0,
@@ -414,16 +442,21 @@ export default function PostJob() {
         experienceLevel: "MID",
         salaryMin: values.salaryMin || undefined,
         salaryMax: values.salaryMax || undefined,
+        // Convert skills from comma-separated string to array for API
+        skills: values.skills ? values.skills.split(',').map(s => s.trim()).filter(s => s.length > 0) : [],
       };
+      
+      console.log("[DEBUG] Prepared job data:", JSON.stringify(jobData, null, 2));
+      console.log("[DEBUG] Skills converted from string to array:", jobData.skills);
       
       // Add company ID if selected
       if (selectedCompanyId) {
         jobData.companyId = selectedCompanyId;
       } else if (values.company && values.company.trim()) {
         // If no company selected but company name provided in search, create/find company
-        // First check if company exists by name
-       const existingCompany = userCompanies.find(
-         c => c.name.toLowerCase() === values.company!.toLowerCase()
+        // First check if company exists by name (search only in user's companies)
+        const existingCompany = userCompanies.find(
+          c => c.name.toLowerCase() === values.company!.toLowerCase()
         );
         
         if (existingCompany) {
@@ -431,17 +464,19 @@ export default function PostJob() {
         } else {
           // Create new company
           try {
-           const newCompanyResponse: any = await companiesApi.create({
+            const newCompanyResponse: any = await companiesApi.create({
               name: values.company,
             });
             
             if (newCompanyResponse.company) {
               jobData.companyId = newCompanyResponse.company.id;
-             toast.success(`Tạo công ty mới thành công: ${values.company}`);
+              toast.success(`Tạo công ty mới thành công: ${values.company}`);
+              // Update local state with new company
+              setUserCompanies([...userCompanies, newCompanyResponse.company]);
             }
           } catch(createError) {
-           console.error('Error creating company:', createError);
-           toast.error('Không thể tạo công ty. Vui lòng thử lại.');
+            console.error('Error creating company:', createError);
+            toast.error('Không thể tạo công ty. Vui lòng thử lại.');
             throw createError;
           }
         }
@@ -491,7 +526,58 @@ export default function PostJob() {
         jobData.imageUrl = uploadedImageUrl;
       }
       
-      // Create job
+      // HANDLE EDIT MODE - Update existing job
+      if (isEditMode && editingJobId) {
+        console.log("[EDIT MODE] Updating job:", editingJobId);
+        
+        // Remove fields that shouldn't be updated or aren't needed
+        delete jobData.experienceLevel;
+        delete jobData.company; // Don't send company name string, only companyId
+        
+        // Clean up empty/null values that might cause validation issues
+        Object.keys(jobData).forEach(key => {
+          if (jobData[key] === null || jobData[key] === undefined || jobData[key] === '') {
+            delete jobData[key];
+          }
+        });
+        
+        console.log("[EDIT MODE] Cleaned job data to update:", JSON.stringify(jobData, null, 2));
+        
+        try {
+          // Update job via API
+          const result: any = await jobsApi.update(editingJobId, jobData);
+          console.log("Job updated:", result);
+          
+          // Handle job image update for existing job
+          if (uploadedImageUrl && uploadedImageUrl !== result.job?.imageUrl) {
+            try {
+              await jobsApi.uploadJobImage(editingJobId, await fetch(uploadedImageUrl).then(r => r.blob()).then(b => new File([b], 'job-image.jpg', { type: 'image/jpeg' })));
+              console.log("[EDIT MODE] Job image updated successfully");
+            } catch (imgError) {
+              console.error('[EDIT MODE] Error updating job image:', imgError);
+              // Continue even if image update fails
+            }
+          }
+          
+          // Hiển thị thông báo thành công
+          toast.success(t("post_job.update_success") || "Cập nhật công việc thành công!");
+          
+          // Clear localStorage
+          localStorage.removeItem(`editJob_${editingJobId}`);
+          
+          // Chuyển hướng đến trang manage-jobs sau khi cập nhật
+          setTimeout(() => {
+            navigate("/manage-jobs");
+          }, 1500);
+        } catch (updateError: any) {
+          console.error('[EDIT MODE] Failed to update job:', updateError);
+          console.error('[EDIT MODE] Error details:', updateError.message);
+          throw updateError;
+        }
+        return;
+      }
+      
+      // CREATE MODE - Create new job
       const result: any = await jobsApi.create(jobData);
       console.log("Job created:", result);
       
@@ -528,35 +614,77 @@ export default function PostJob() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              {/* Company Selection - Search or Create */}
+              {/* Company Selection - Always show search input with autocomplete */}
               <div className="space-y-2">
                 <label className="text-sm font-medium">Tên công ty</label>
+                
                 <div className="relative">
                   <Input
-                    placeholder="Nhập tên công ty để tìm hoặc tạo mới..."
+                    placeholder={userCompanies.length > 0 ? "Nhập tên công ty để tìm kiếm..." : "Nhập tên công ty để tìm hoặc tạo mới..."}
                     value={companySearch}
-                    onChange={(e) => setCompanySearch(e.target.value)}
-                    onFocus={() => companySearch && setShowSearchResults(true)}
-                    onBlur={() => setTimeout(() => setShowSearchResults(false), 200)}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setCompanySearch(value);
+                      console.log('[INPUT CHANGE] Typed:', value);
+                      console.log('[INPUT CHANGE] userCompanies length:', userCompanies.length);
+                      
+                      // Filter and show dropdown when typing
+                      if (value.trim()) {
+                        const filtered = userCompanies.filter(c => 
+                          c.name.toLowerCase().includes(value.toLowerCase())
+                        );
+                        console.log('[INPUT CHANGE] Filtered results:', filtered.length, 'companies');
+                        setSearchResults(filtered);
+                        setShowSearchResults(true);
+                      } else {
+                        // When cleared, keep dropdown open with all available companies
+                        setSearchResults(userCompanies);
+                        setShowSearchResults(userCompanies.length > 0);
+                      }
+                    }}
+                    onClick={() => {
+                      // Ensure dropdown opens even if input is already focused
+                      if (userCompanies.length > 0) {
+                        setSearchResults(userCompanies);
+                      } else {
+                        setSearchResults([]);
+                      }
+                      setShowSearchResults(true);
+                    }}
+                    onFocus={() => {
+                      console.log('[INPUT FOCUS] Focus triggered!');
+                      console.log('[INPUT FOCUS] userCompanies length:', userCompanies.length);
+                      // Always show dropdown when focusing
+                      if (userCompanies.length > 0) {
+                        console.log('[INPUT FOCUS] Showing all', userCompanies.length, 'companies');
+                        setSearchResults(userCompanies);
+                        setShowSearchResults(true);
+                      } else {
+                        console.log('[INPUT FOCUS] No companies available');
+                        setSearchResults([]);
+                        setShowSearchResults(true);
+                      }
+                    }}
+                    onBlur={() => setTimeout(() => setShowSearchResults(false), 300)}
                   />
                   {isSearching && (
                     <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-muted-foreground" />
                   )}
                   
                   {/* Search Results Dropdown */}
-                  {showSearchResults && searchResults.length > 0 && (
-                    <div className="absolute z-50 w-full mt-1 bg-popover border rounded-md shadow-lg max-h-60 overflow-auto">
-                      {searchResults.map((company) => {
-                        const isUserCompany = userCompanies.some(uc => uc.id === company.id);
-                        return (
+                  {showSearchResults && (
+                    <div className="absolute z-50 w-full mt-1 bg-popover border rounded-md shadow-lg max-h-80 overflow-y-auto overflow-x-hidden overscroll-contain">
+                      {searchResults.length > 0 ? (
+                        searchResults.map((company) => (
                           <button
                             key={company.id}
                             className="w-full px-4 py-2 text-left hover:bg-accent flex items-center gap-3 transition-colors"
                             onClick={() => {
                               setSelectedCompanyId(company.id);
                               setCompanySearch(company.name);
+                              form.setValue("company", company.name);
                               setShowSearchResults(false);
-                             toast.success(`Đã chọn công ty: ${company.name}`);
+                              toast.success(`Đã chọn công ty: ${company.name}`);
                             }}
                           >
                             {company.logoUrl ? (
@@ -569,25 +697,43 @@ export default function PostJob() {
                               {company.location && (
                                 <p className="text-xs text-muted-foreground">{company.location}</p>
                               )}
-                              {isUserCompany && (
-                                <Badge variant="secondary" className="text-xs mt-1 bg-green-100 text-green-700">
-                                  Của bạn
-                                </Badge>
-                              )}
                             </div>
                           </button>
-                        );
-                      })}
+                        ))
+                      ) : (
+                        <div className="px-4 py-3 text-sm">
+                          {userCompanies.length === 0 ? (
+                            <div className="text-muted-foreground">
+                              <p>Bạn chưa có công ty nào.</p>
+                              <p className="mt-1">Nhập tên để tạo công ty mới hoặc click nút bên dưới.</p>
+                            </div>
+                          ) : companySearch.trim() ? (
+                            <div className="text-muted-foreground">
+                              <p>Không tìm thấy công ty phù hợp với "{companySearch}".</p>
+                            </div>
+                          ) : (
+                            <div className="text-green-600">
+                              <p className="font-medium">✓ Bạn đã có công ty</p>
+                              <p className="text-xs text-muted-foreground mt-1">Nhập tên để tìm kiếm công ty của bạn</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
                 
                 {/* Selected Company Info */}
-                {selectedCompanyId && (() => {
-                 const selected = userCompanies.find(c => c.id === selectedCompanyId);
+                {selectedCompanyId && userCompanies.length > 0 && (() => {
+                  const selected = userCompanies.find(c => c.id === selectedCompanyId);
                   if (!selected) return null;
-                 return (
+                  return (
                     <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
+                      <div className="flex items-center gap-1 mb-2">
+                        <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300">
+                          ✓ Công ty đã chọn
+                        </Badge>
+                      </div>
                       <div className="flex items-start gap-3">
                         {selected.logoUrl ? (
                           <img src={selected.logoUrl} alt={selected.name} className="h-10 w-10 rounded object-cover" />
@@ -615,22 +761,20 @@ export default function PostJob() {
                 })()}
                 
                 <p className="text-xs text-muted-foreground">
-                  💡 Tìm công ty đã tồn tại hoặc nhập tên mới để tạo công ty mới
+                  💡 {userCompanies.length > 0 ? 'Nhập tên để tìm kiếm công ty của bạn hoặc tạo mới' : 'Nhập tên công ty mới để tạo công ty mới'}
                 </p>
                 
                 {/* Button to open create company dialog */}
-                {!selectedCompanyId && (
-                  <Button 
-                    type="button" 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => setIsCreateCompanyDialogOpen(true)}
-                    className="w-full mt-2"
-                  >
-                    <Building className="h-4 w-4 mr-2" />
-                    Tạo công ty mới
-                  </Button>
-                )}
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setIsCreateCompanyDialogOpen(true)}
+                  className="w-full mt-2"
+                >
+                  <Building className="h-4 w-4 mr-2" />
+                  Tạo công ty mới
+                </Button>
               </div>
 
               {/* Image Upload Section */}
@@ -866,11 +1010,11 @@ export default function PostJob() {
                 name="skills"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("post_job.skills")}</FormLabel>
+                    <FormLabel>{t("post_job.skills")} *</FormLabel>
                     <FormControl>
-                      <Input placeholder="Kỹ năng yêu cầu (tùy chọn)" {...field} />
+                      <Input placeholder="React, TypeScript, Node.js (Bắt buộc)" {...field} />
                     </FormControl>
-                    <FormDescription>Phân cách các kỹ năng bằng dấu phẩy</FormDescription>
+                    <FormDescription>Phân cách các kỹ năng bằng dấu phẩy (ít nhất 1 kỹ năng)</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

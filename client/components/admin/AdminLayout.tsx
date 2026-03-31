@@ -140,7 +140,7 @@ export default function AdminLayout() {
       icon: BookOpen,
     },
     {
-      title: t('admin.sidebar.blogs'),
+      title: 'Blogs',
       href: '/admin/blogs',
       icon: Newspaper,
     },

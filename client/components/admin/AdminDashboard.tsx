@@ -31,7 +31,12 @@ interface DashboardStats {
   totalCompanies: number;
   totalApplications: number;
   activeJobs: number;
+  inactiveJobs: number;
   pendingApplications: number;
+  approvedApplications: number;
+  rejectedApplications: number;
+  newUsersToday: number;
+  newUsersThisWeek: number;
 }
 
 interface RecentData {
@@ -55,7 +60,14 @@ export default function AdminDashboard() {
     try {
       setLoading(true);
       const response = await adminDashboardApi.getStats();
-      setStats(response.stats);
+      setStats({
+        ...response.stats,
+        inactiveJobs: response.stats.inactiveJobs || 0,
+        approvedApplications: response.stats.approvedApplications || 0,
+        rejectedApplications: response.stats.rejectedApplications || 0,
+        newUsersToday: response.stats.newUsersToday || 0,
+        newUsersThisWeek: response.stats.newUsersThisWeek || 0,
+      });
       setRecentData(response.recent);
       setError(null);
     } catch (err) {
@@ -78,16 +90,16 @@ export default function AdminDashboard() {
       icon: Users,
       color: 'text-blue-600',
       bgColor: 'bg-blue-100',
-      change: '+12%',
+      change: `+${stats?.newUsersToday || 0} hôm nay`,
       changeType: 'positive' as const
     },
     {
-      title: t('admin.dashboard.stats.active_jobs'),
-      value: stats?.activeJobs || 0,
+      title: t('admin.dashboard.stats.total_jobs'),
+      value: stats?.totalJobs || 0,
       icon: Briefcase,
       color: 'text-green-600',
       bgColor: 'bg-green-100',
-      change: '+8%',
+      change: `${stats?.activeJobs || 0} đang hoạt động`,
       changeType: 'positive' as const
     },
     {
@@ -105,17 +117,17 @@ export default function AdminDashboard() {
       icon: FileText,
       color: 'text-orange-600',
       bgColor: 'bg-orange-100',
-      change: '+15%',
+      change: `${stats?.pendingApplications || 0} chờ duyệt`,
       changeType: 'positive' as const
     },
     {
-      title: t('admin.dashboard.stats.pending_reviews'),
-      value: stats?.pendingApplications || 0,
-      icon: Clock,
-      color: 'text-yellow-600',
-      bgColor: 'bg-yellow-100',
-      change: '-5%',
-      changeType: 'negative' as const
+      title: t('admin.dashboard.stats.job_status'),
+      value: `${stats?.activeJobs || 0}/${stats?.inactiveJobs || 0}`,
+      icon: TrendingUp,
+      color: 'text-indigo-600',
+      bgColor: 'bg-indigo-100',
+      change: 'Active/Inactive',
+      changeType: 'positive' as const
     }
   ];
 
@@ -252,7 +264,81 @@ export default function AdminDashboard() {
             ))}
           </div>
         </DashboardWidget>
+
+        {/* Application Statistics */}
+        <DashboardWidget
+          title="Thống kê ứng tuyển"
+          index={5}
+        >
+          <div className="grid grid-cols-3 gap-4">
+            <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
+              <CheckCircle className="h-8 w-8 text-green-600 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-green-600">{stats?.approvedApplications || 0}</p>
+              <p className="text-xs text-green-700 dark:text-green-400">Đã duyệt</p>
+            </div>
+            <div className="text-center p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
+              <Clock className="h-8 w-8 text-yellow-600 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-yellow-600">{stats?.pendingApplications || 0}</p>
+              <p className="text-xs text-yellow-700 dark:text-yellow-400">Chờ xét duyệt</p>
+            </div>
+            <div className="text-center p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
+              <XCircle className="h-8 w-8 text-red-600 mx-auto mb-2" />
+              <p className="text-2xl font-bold text-red-600">{stats?.rejectedApplications || 0}</p>
+              <p className="text-xs text-red-700 dark:text-red-400">Từ chối</p>
+            </div>
+          </div>
+        </DashboardWidget>
       </div>
+
+      {/* Job Market Insights */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4 }}
+      >
+        <Card className="shadow-sm hover:shadow-md transition-shadow duration-300 border-0 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-indigo-600" />
+              Tổng quan thị trường việc làm
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">Tổng số việc làm</p>
+                <p className="text-3xl font-bold text-indigo-600">{stats?.totalJobs || 0}</p>
+                <Badge variant="outline" className="text-xs">
+                  {stats?.activeJobs || 0} đang hoạt động
+                </Badge>
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">Việc làm mới hôm nay</p>
+                <p className="text-3xl font-bold text-green-600">+{stats?.newUsersToday || 0}</p>
+                <Badge variant="outline" className="text-xs bg-green-100 text-green-700">
+                  Tăng trưởng
+                </Badge>
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">Lệ duyệt thành công</p>
+                <p className="text-3xl font-bold text-purple-600">
+                  {stats?.totalApplications ? Math.round(((stats.approvedApplications || 0) / stats.totalApplications) * 100) : 0}%
+                </p>
+                <Badge variant="outline" className="text-xs">
+                  Tỷ lệ chuyển đổi
+                </Badge>
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">Người dùng mới</p>
+                <p className="text-3xl font-bold text-orange-600">+{stats?.newUsersThisWeek || 0}</p>
+                <Badge variant="outline" className="text-xs">
+                  Tuần này
+                </Badge>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
 
       {/* Quick Actions */}
       <motion.div

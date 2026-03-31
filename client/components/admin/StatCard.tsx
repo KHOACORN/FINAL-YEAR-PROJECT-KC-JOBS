@@ -5,7 +5,7 @@ import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 
 interface StatCardProps {
   title: string;
-  value: number;
+  value: number | string;
   icon: React.ComponentType<{ className?: string }>;
   color: string;
   bgColor: string;
@@ -41,7 +41,7 @@ export const StatCard: React.FC<StatCardProps> = ({
           </div>
         </CardHeader>
         <CardContent className="pt-4">
-          <div className="text-2xl font-bold">{value.toLocaleString()}</div>
+          <div className="text-2xl font-bold">{typeof value === 'number' ? value.toLocaleString() : value}</div>
           <p className={`text-xs mt-1 flex items-center ${
             changeType === 'positive' ? 'text-green-600' : 'text-red-600'
           }`}>

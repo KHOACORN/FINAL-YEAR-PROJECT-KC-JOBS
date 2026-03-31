@@ -952,42 +952,42 @@ export default function EmployerDashboard({ initialTab }: EmployerDashboardProps
         </Card>
       </motion.div>
 
-      {/* Main Content */}
+      {/* Main Content - Mobile Optimized Navigation */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6 w-full">
-        <TabsList className="flex justify-start p-1 bg-muted/30 rounded-lg w-full overflow-x-auto">
+        <TabsList className="flex justify-start p-1 bg-muted/30 rounded-lg w-full overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-1">
           <TabsTrigger 
             value="overview" 
-            className="px-3 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200"
+            className="flex-shrink-0 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200 min-h-[44px]"
           >
             Tổng quan
           </TabsTrigger>
           <TabsTrigger 
             value="jobs" 
-            className="px-3 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200"
+            className="flex-shrink-0 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200 min-h-[44px]"
           >
             Tin tuyển dụng
           </TabsTrigger>
           <TabsTrigger 
             value="applications" 
-            className="px-3 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200"
+            className="flex-shrink-0 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200 min-h-[44px]"
           >
             Hồ sơ ứng viên
           </TabsTrigger>
           <TabsTrigger 
             value="analytics" 
-            className="px-3 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200"
+            className="flex-shrink-0 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200 min-h-[44px]"
           >
             Thống kê
           </TabsTrigger>
           <TabsTrigger 
             value="candidates" 
-            className="px-3 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200"
+            className="flex-shrink-0 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200 min-h-[44px]"
           >
             Ứng viên phù hợp
           </TabsTrigger>
           <TabsTrigger 
             value="messages" 
-            className="px-3 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200"
+            className="flex-shrink-0 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm whitespace-nowrap transition-all duration-200 min-h-[44px]"
           >
             Tin nhắn
           </TabsTrigger>

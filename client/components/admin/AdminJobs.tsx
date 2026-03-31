@@ -38,6 +38,7 @@ interface Job {
   isActive: boolean;
   createdAt: string;
   updatedAt?: string;
+  imageUrl?: string; // Add job image URL
   company?: {
     id: string;
     name: string;
@@ -182,9 +183,24 @@ export default function AdminJobs() {
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 flex-1 min-w-0">
-            <div className="h-12 w-12 rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white font-semibold flex-shrink-0">
-              {job.company?.logoUrl ? (
-                <img src={job.company.logoUrl} alt={job.company.name} className="h-12 w-12 rounded-lg object-cover" />
+            <div className="h-12 w-12 rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white font-semibold flex-shrink-0 overflow-hidden">
+              {job.imageUrl ? (
+                <img 
+                  src={job.imageUrl} 
+                  alt={job.title} 
+                  className="h-full w-full object-cover" 
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    target.style.display = 'none';
+                    const parent = target.parentElement;
+                    if (parent) {
+                      const icon = document.createElement('div');
+                      icon.className = 'flex items-center justify-center h-full w-full';
+                      icon.innerHTML = '<svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>';
+                      parent.appendChild(icon);
+                    }
+                  }}
+                />
               ) : (
                 <Briefcase className="h-6 w-6" />
               )}
@@ -283,9 +299,24 @@ export default function AdminJobs() {
       className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent/50 transition-colors"
     >
       <div className="flex items-center gap-4 flex-1 min-w-0">
-        <div className="h-14 w-14 rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white font-semibold flex-shrink-0">
-          {job.company?.logoUrl ? (
-            <img src={job.company.logoUrl} alt={job.company.name} className="h-14 w-14 rounded-lg object-cover" />
+        <div className="h-14 w-14 rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white font-semibold flex-shrink-0 overflow-hidden">
+          {job.imageUrl ? (
+            <img 
+              src={job.imageUrl} 
+              alt={job.title} 
+              className="h-full w-full object-cover" 
+              onError={(e) => {
+                const target = e.target as HTMLImageElement;
+                target.style.display = 'none';
+                const parent = target.parentElement;
+                if (parent) {
+                  const icon = document.createElement('div');
+                  icon.className = 'flex items-center justify-center h-full w-full';
+                  icon.innerHTML = '<svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>';
+                  parent.appendChild(icon);
+                }
+              }}
+            />
           ) : (
             <Briefcase className="h-7 w-7" />
           )}

@@ -10,10 +10,13 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import * as fs from "fs";
 import * as bcrypt from "bcrypt";
+import nodemailer from "nodemailer";
 import multer from "multer";
 import path$1 from "node:path";
 import fs$1 from "node:fs";
-const prisma$8 = new PrismaClient();
+import { v2 } from "cloudinary";
+import { CloudinaryStorage } from "multer-storage-cloudinary";
+const prisma$9 = new PrismaClient();
 process.env.JWT_SECRET || "your-secret-key-change-in-production";
 function configurePassport() {
   passport.use(
@@ -22,26 +25,33 @@ function configurePassport() {
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
         callbackURL: process.env.GOOGLE_CALLBACK_URL || "http://localhost:8080/api/auth/google/callback",
-        passReqToCallback: true
+        passReqToCallback: true,
         // Enable passing request to callback
+        scope: ["profile", "email"]
       },
       async (req, accessToken, refreshToken, profile, done) => {
         try {
-          console.log("Google OAuth profile:", profile);
+          console.log("=== Google OAuth Callback ===");
+          console.log("Profile:", profile);
+          console.log("State (role) from req.query:", req.query.state);
           const email = profile.emails?.[0]?.value;
           const name = profile.displayName;
           const googleId = profile.id;
           const avatarUrl = profile.photos?.[0]?.value;
-          const role = req.query.state || "CANDIDATE";
+          let role = req.query.state || "CANDIDATE";
+          console.log("Role extracted:", role);
           if (!email) {
+            console.error("No email found in Google profile");
             return done(new Error("No email found in Google profile"));
           }
-          let user = await prisma$8.user.findUnique({
+          let user = await prisma$9.user.findUnique({
             where: { email }
           });
           if (user) {
+            console.log("Existing user found:", user.email, "Role:", user.role);
             if (!user.googleId) {
-              user = await prisma$8.user.update({
+              console.log("Linking Google account to existing user");
+              user = await prisma$9.user.update({
                 where: { id: user.id },
                 data: {
                   googleId,
@@ -49,9 +59,12 @@ function configurePassport() {
                   avatarUrl: avatarUrl || user.avatarUrl
                 }
               });
+            } else {
+              console.log("User already has Google ID linked");
             }
           } else {
-            user = await prisma$8.user.create({
+            console.log("Creating new user with role:", role);
+            user = await prisma$9.user.create({
               data: {
                 email,
                 name,
@@ -65,6 +78,7 @@ function configurePassport() {
               }
             });
           }
+          console.log("Authentication successful for user:", user.id);
           return done(null, user);
         } catch (error) {
           console.error("Google OAuth error:", error);
@@ -78,7 +92,7 @@ function configurePassport() {
   });
   passport.deserializeUser(async (id, done) => {
     try {
-      const user = await prisma$8.user.findUnique({
+      const user = await prisma$9.user.findUnique({
         where: { id }
       });
       done(null, user);
@@ -152,20 +166,45 @@ function requireRole(allowedRoles) {
     }
   };
 }
-const prisma$7 = globalThis.prisma || new PrismaClient({
+function optionalAuth(req, res, next) {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return next();
+    }
+    const token = authHeader.substring(7);
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET$2);
+      req.user = {
+        userId: decoded.userId,
+        email: decoded.email,
+        role: decoded.role
+      };
+    } catch (error) {
+      console.log("Optional auth: Invalid token");
+    }
+    next();
+  } catch (error) {
+    console.error("Optional auth error:", error);
+    next();
+  }
+}
+const prisma$8 = globalThis.prisma || new PrismaClient({
   log: ["error"]
 });
 process.on("beforeExit", async () => {
-  await prisma$7.$disconnect();
+  await prisma$8.$disconnect();
 });
 const jobSchema = z.object({
   title: z.string().min(3),
-  description: z.string().min(10),
-  location: z.string().min(2),
+  description: z.string().optional(),
+  location: z.string().optional(),
   type: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "REMOTE"]),
   experienceLevel: z.enum(["ENTRY", "JUNIOR", "MID", "SENIOR", "LEAD", "EXECUTIVE"]).default("MID"),
   salaryMin: z.number().optional(),
   salaryMax: z.number().optional(),
+  imageUrl: z.string().optional(),
+  // Add imageUrl field for job-specific image
   deadline: z.string().datetime().optional(),
   industryId: z.string().optional(),
   skills: z.array(z.string()).optional(),
@@ -191,13 +230,44 @@ const getJobs = async (req, res) => {
     const skip = (pageNum - 1) * limitNum;
     const where = { isActive: true };
     const user = req.user;
-    if (user?.role === "EMPLOYER") {
-      const userCompanies = await prisma$7.userCompany.findMany({
+    console.log("[DEBUG] getJobs - User:", user ? { userId: user.userId, role: user.role } : "No user");
+    console.log("[DEBUG] getJobs - Request query:", req.query);
+    if (user && user?.role === "EMPLOYER") {
+      console.log("[DEBUG] getJobs - Employer detected, filtering by companies...");
+      const userCompanies = await prisma$8.userCompany.findMany({
         where: { userId: user.userId },
         select: { companyId: true }
       });
+      console.log("[DEBUG] getJobs - User companies count:", userCompanies.length);
       const companyIds = userCompanies.map((uc) => uc.companyId);
+      console.log("[DEBUG] getJobs - Company IDs:", companyIds);
+      if (companyIds.length === 0) {
+        console.log("[DEBUG] getJobs - Employer has no companies, returning empty. This is expected for new employers who haven't created a company yet.");
+        return res.json({
+          jobs: [],
+          pagination: {
+            total: 0,
+            page: pageNum,
+            limit: limitNum,
+            totalPages: 0
+          }
+        });
+      }
       where.companyId = { in: companyIds };
+      console.log("[DEBUG] getJobs - Filtering by company IDs:", companyIds);
+    } else if (user && user?.role !== "ADMIN") {
+      console.log("[DEBUG] getJobs - Non-employer user (role: " + user?.role + "), returning empty");
+      return res.json({
+        jobs: [],
+        pagination: {
+          total: 0,
+          page: pageNum,
+          limit: limitNum,
+          totalPages: 0
+        }
+      });
+    } else {
+      console.log("[DEBUG] getJobs - No user or ADMIN, showing all active jobs");
     }
     if (title) where.title = { contains: title };
     if (location) where.location = { contains: location };
@@ -214,8 +284,8 @@ const getJobs = async (req, res) => {
         }
       };
     }
-    const total = await prisma$7.job.count({ where });
-    const jobs = await prisma$7.job.findMany({
+    const total = await prisma$8.job.count({ where });
+    const jobs = await prisma$8.job.findMany({
       where,
       include: {
         company: {
@@ -262,7 +332,7 @@ const getJobs = async (req, res) => {
 const getJobById = async (req, res) => {
   try {
     const { id } = req.params;
-    const job = await prisma$7.job.findUnique({
+    const job = await prisma$8.job.findUnique({
       where: { id },
       include: {
         company: true,
@@ -301,7 +371,7 @@ const createJob = async (req, res) => {
       console.error("❌ [CREATE JOB] Invalid role:", user.role);
       return res.status(403).json({ error: "Only employers can create jobs" });
     }
-    const userCompanies = await prisma$7.userCompany.findMany({
+    const userCompanies = await prisma$8.userCompany.findMany({
       where: { userId: user.userId },
       include: { company: true }
     });
@@ -316,11 +386,11 @@ const createJob = async (req, res) => {
     } else if (req.body.company) {
       let userCompany = userCompanies.find((uc) => uc.company.name === req.body.company);
       if (!userCompany) {
-        let company = await prisma$7.company.findFirst({
+        let company = await prisma$8.company.findFirst({
           where: { name: req.body.company }
         });
         if (!company) {
-          company = await prisma$7.company.create({
+          company = await prisma$8.company.create({
             data: {
               name: req.body.company
               // Add other default fields as needed
@@ -328,7 +398,7 @@ const createJob = async (req, res) => {
           });
           console.log("🏢 [CREATE JOB] Created new company:", company.name);
         }
-        const newUserCompany = await prisma$7.userCompany.create({
+        const newUserCompany = await prisma$8.userCompany.create({
           data: {
             userId: user.userId,
             companyId: company.id,
@@ -354,14 +424,16 @@ const createJob = async (req, res) => {
         details: parsed.error.flatten()
       });
     }
-    const { skills, industryId, deadline, company: companyName, ...jobData } = parsed.data;
+    const { skills, industryId, deadline, company: companyName, imageUrl, ...jobData } = parsed.data;
     console.log("💾 [CREATE JOB] Creating job with data:", {
       title: jobData.title,
       location: jobData.location,
       type: jobData.type,
+      imageUrl,
+      // Log imageUrl if present
       companyId
     });
-    const job = await prisma$7.job.create({
+    const job = await prisma$8.job.create({
       data: {
         title: jobData.title,
         description: jobData.description,
@@ -370,6 +442,8 @@ const createJob = async (req, res) => {
         experienceLevel: jobData.experienceLevel,
         salaryMin: jobData.salaryMin ?? null,
         salaryMax: jobData.salaryMax ?? null,
+        imageUrl: imageUrl ?? null,
+        // Add imageUrl to the job data
         companyId,
         industryId: industryId ?? null,
         deadline: deadline ? new Date(deadline) : null
@@ -380,12 +454,12 @@ const createJob = async (req, res) => {
         skillId,
         jobId: job.id
       }));
-      await prisma$7.jobSkill.createMany({
+      await prisma$8.jobSkill.createMany({
         data: skillConnections
       });
     }
     console.log("✅ [CREATE JOB] Job created successfully:", job.id);
-    const fullJob = await prisma$7.job.findUnique({
+    const fullJob = await prisma$8.job.findUnique({
       where: { id: job.id },
       include: {
         company: true,
@@ -418,29 +492,74 @@ const updateJob$1 = async (req, res) => {
   try {
     const { id } = req.params;
     const user = req.user;
-    const job = await prisma$7.job.findUnique({
+    console.log("[UPDATE JOB] === START ===");
+    console.log("[UPDATE JOB] Job ID:", id);
+    console.log("[UPDATE JOB] User:", user);
+    console.log("[UPDATE JOB] Request body:", JSON.stringify(req.body, null, 2));
+    const job = await prisma$8.job.findUnique({
       where: { id },
       include: { company: true }
     });
     if (!job) {
+      console.error("[UPDATE JOB] Job not found:", id);
       return res.status(404).json({ error: "Job not found" });
     }
-    const employer = await prisma$7.user.findUnique({
+    const employer = await prisma$8.user.findUnique({
       where: { id: user.userId },
       include: { userCompanies: { include: { company: true } } }
     });
     const hasCompanyAccess = employer?.userCompanies?.some((uc) => uc.company.id === job.companyId);
     if (user.role !== "ADMIN" && !hasCompanyAccess) {
+      console.error("[UPDATE JOB] Unauthorized - User does not have access to this company");
       return res.status(403).json({ error: "Not authorized to update this job" });
     }
-    const updateSchema = jobSchema.partial().extend({
-      company: z.string().optional()
+    const updateSchema = z.object({
+      title: z.string().min(3).optional().nullable(),
+      description: z.string().optional().nullable(),
+      location: z.string().optional().nullable(),
+      type: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "REMOTE"]).optional().nullable(),
+      experienceLevel: z.enum(["ENTRY", "JUNIOR", "MID", "SENIOR", "LEAD", "EXECUTIVE"]).optional().nullable(),
+      salaryMin: z.preprocess(
+        (val) => {
+          if (val === null || val === void 0 || val === "") return void 0;
+          if (typeof val === "string") {
+            const num = parseFloat(val);
+            return isNaN(num) ? void 0 : num;
+          }
+          return val;
+        },
+        z.number().optional()
+      ),
+      salaryMax: z.preprocess(
+        (val) => {
+          if (val === null || val === void 0 || val === "") return void 0;
+          if (typeof val === "string") {
+            const num = parseFloat(val);
+            return isNaN(num) ? void 0 : num;
+          }
+          return val;
+        },
+        z.number().optional()
+      ),
+      imageUrl: z.string().optional().nullable(),
+      deadline: z.string().datetime().optional().nullable(),
+      industryId: z.string().optional().nullable(),
+      skills: z.array(z.string()).optional(),
+      company: z.string().optional().nullable()
     });
     const parsed = updateSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.flatten() });
+      console.error("[UPDATE JOB] Validation error:", parsed.error.flatten());
+      console.error("[UPDATE JOB] Field errors:", JSON.stringify(parsed.error.flatten().fieldErrors, null, 2));
+      console.error("[UPDATE JOB] Form errors:", JSON.stringify(parsed.error.flatten().formErrors, null, 2));
+      return res.status(400).json({
+        error: "Validation failed",
+        details: parsed.error.flatten()
+      });
     }
-    const { skills, industryId, deadline, company: companyName, ...jobData } = parsed.data;
+    console.log("[UPDATE JOB] Validation passed!");
+    const { skills, industryId, deadline, company: companyName, imageUrl, ...jobData } = parsed.data;
+    console.log("[UPDATE JOB] Parsed data:", JSON.stringify(jobData, null, 2));
     const updateData = { ...jobData };
     if (industryId !== void 0) {
       updateData.industryId = industryId ?? null;
@@ -448,21 +567,27 @@ const updateJob$1 = async (req, res) => {
     if (deadline !== void 0) {
       updateData.deadline = deadline ? new Date(deadline) : null;
     }
-    const updatedJob = await prisma$7.job.update({
+    if (imageUrl !== void 0) {
+      updateData.imageUrl = imageUrl ?? null;
+    }
+    console.log("[UPDATE JOB] Final update data:", JSON.stringify(updateData, null, 2));
+    const updatedJob = await prisma$8.job.update({
       where: { id },
       data: updateData
     });
+    console.log("[UPDATE JOB] Job updated successfully:", updatedJob.id);
     if (skills && skills.length > 0) {
-      await prisma$7.jobSkill.deleteMany({
+      await prisma$8.jobSkill.deleteMany({
         where: { jobId: id }
       });
       const skillConnections = skills.map((skillId) => ({
         skillId,
         jobId: id
       }));
-      await prisma$7.jobSkill.createMany({
+      await prisma$8.jobSkill.createMany({
         data: skillConnections
       });
+      console.log("[UPDATE JOB] Skills updated");
     }
     return res.json({
       message: "Job updated successfully",
@@ -472,22 +597,27 @@ const updateJob$1 = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error("Error updating job:", error);
-    return res.status(500).json({ error: "Failed to update job" });
+    console.error("[UPDATE JOB] Error:", error);
+    console.error("[UPDATE JOB] Stack:", error.stack);
+    console.error("[UPDATE JOB] Error details:", JSON.stringify(error, null, 2));
+    return res.status(500).json({
+      error: "Failed to update job",
+      message: error instanceof Error ? error.message : "Unknown error"
+    });
   }
 };
 const deleteJob$1 = async (req, res) => {
   try {
     const { id } = req.params;
     const user = req.user;
-    const job = await prisma$7.job.findUnique({
+    const job = await prisma$8.job.findUnique({
       where: { id },
       include: { company: true }
     });
     if (!job) {
       return res.status(404).json({ error: "Job not found" });
     }
-    const employer = await prisma$7.user.findUnique({
+    const employer = await prisma$8.user.findUnique({
       where: { id: user.userId },
       include: { userCompanies: { include: { company: true } } }
     });
@@ -495,13 +625,13 @@ const deleteJob$1 = async (req, res) => {
     if (user.role !== "ADMIN" && !hasCompanyAccess) {
       return res.status(403).json({ error: "Not authorized to delete this job" });
     }
-    await prisma$7.jobSkill.deleteMany({
+    await prisma$8.jobSkill.deleteMany({
       where: { jobId: id }
     });
-    await prisma$7.application.deleteMany({
+    await prisma$8.application.deleteMany({
       where: { jobId: id }
     });
-    await prisma$7.job.delete({
+    await prisma$8.job.delete({
       where: { id }
     });
     return res.json({ message: "Job deleted successfully" });
@@ -524,7 +654,7 @@ async function getSuggestedCandidates(req, res) {
     if (!jobId) {
       return res.status(400).json({ error: "Job ID is required" });
     }
-    const job = await prisma$7.job.findUnique({
+    const job = await prisma$8.job.findUnique({
       where: { id: jobId },
       include: {
         skills: {
@@ -538,7 +668,7 @@ async function getSuggestedCandidates(req, res) {
     if (!job) {
       return res.status(404).json({ error: "Job not found" });
     }
-    const userRecord = await prisma$7.user.findUnique({
+    const userRecord = await prisma$8.user.findUnique({
       where: { id: userId },
       include: { userCompanies: true }
     });
@@ -546,7 +676,7 @@ async function getSuggestedCandidates(req, res) {
     if (!companyIds.includes(job.companyId)) {
       return res.status(403).json({ error: "Not authorized to access this job" });
     }
-    const candidates = await prisma$7.user.findMany({
+    const candidates = await prisma$8.user.findMany({
       where: {
         role: "CANDIDATE",
         isActive: true
@@ -607,7 +737,7 @@ async function getSuggestedCandidates(req, res) {
     res.status(500).json({ error: "Failed to get candidate suggestions" });
   }
 }
-const prisma$6 = new PrismaClient();
+const prisma$7 = new PrismaClient();
 const createSkillSchema = z.object({
   name: z.string().min(1, "Skill name is required"),
   category: z.string().optional().nullable(),
@@ -631,7 +761,7 @@ async function getSkills$1(req, res) {
         { description: { contains: search } }
       ];
     }
-    const skills = await prisma$6.skill.findMany({
+    const skills = await prisma$7.skill.findMany({
       where,
       select: {
         id: true,
@@ -652,7 +782,7 @@ async function getSkills$1(req, res) {
 async function getSkillById(req, res) {
   try {
     const { id } = req.params;
-    const skill = await prisma$6.skill.findUnique({
+    const skill = await prisma$7.skill.findUnique({
       where: { id },
       select: {
         id: true,
@@ -678,7 +808,7 @@ async function createSkill(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const body = createSkillSchema.parse(req.body);
-    const allSkills = await prisma$6.skill.findMany({
+    const allSkills = await prisma$7.skill.findMany({
       select: { id: true, name: true }
     });
     const existingSkill = allSkills.find(
@@ -687,7 +817,7 @@ async function createSkill(req, res) {
     if (existingSkill) {
       return res.status(400).json({ error: "Skill already exists" });
     }
-    const skill = await prisma$6.skill.create({
+    const skill = await prisma$7.skill.create({
       data: {
         name: body.name,
         category: body.category || null,
@@ -890,14 +1020,14 @@ async function seedSkills(req, res) {
     ];
     const createdSkills = [];
     for (const skillData of sampleSkills) {
-      const allSkills = await prisma$6.skill.findMany({
+      const allSkills = await prisma$7.skill.findMany({
         select: { id: true, name: true }
       });
       const existingSkill = allSkills.find(
         (s) => s.name.toLowerCase() === skillData.name.toLowerCase()
       );
       if (!existingSkill) {
-        const skill = await prisma$6.skill.create({
+        const skill = await prisma$7.skill.create({
           data: skillData
         });
         createdSkills.push(skill);
@@ -921,14 +1051,14 @@ async function updateSkill(req, res) {
     }
     const { id } = req.params;
     const body = updateSkillSchema.parse(req.body);
-    const existingSkill = await prisma$6.skill.findUnique({
+    const existingSkill = await prisma$7.skill.findUnique({
       where: { id }
     });
     if (!existingSkill) {
       return res.status(404).json({ error: "Skill not found" });
     }
     if (body.name && body.name.toLowerCase() !== existingSkill.name.toLowerCase()) {
-      const allSkills = await prisma$6.skill.findMany({
+      const allSkills = await prisma$7.skill.findMany({
         where: { NOT: { id } },
         select: { id: true, name: true }
       });
@@ -943,7 +1073,7 @@ async function updateSkill(req, res) {
     if (body.name !== void 0) updateData.name = body.name;
     if (body.category !== void 0) updateData.category = body.category;
     if (body.description !== void 0) updateData.description = body.description;
-    const skill = await prisma$6.skill.update({
+    const skill = await prisma$7.skill.update({
       where: { id },
       data: updateData,
       select: {
@@ -976,13 +1106,13 @@ async function deleteSkill$1(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const { id } = req.params;
-    const existingSkill = await prisma$6.skill.findUnique({
+    const existingSkill = await prisma$7.skill.findUnique({
       where: { id }
     });
     if (!existingSkill) {
       return res.status(404).json({ error: "Skill not found" });
     }
-    const skillInUse = await prisma$6.userSkill.findFirst({
+    const skillInUse = await prisma$7.userSkill.findFirst({
       where: { skillId: id }
     });
     if (skillInUse) {
@@ -990,7 +1120,7 @@ async function deleteSkill$1(req, res) {
         error: "Cannot delete skill that is currently in use by users"
       });
     }
-    await prisma$6.skill.delete({
+    await prisma$7.skill.delete({
       where: { id }
     });
     res.json({ message: "Skill deleted successfully" });
@@ -999,7 +1129,7 @@ async function deleteSkill$1(req, res) {
     res.status(500).json({ error: "Failed to delete skill" });
   }
 }
-const prisma$5 = new PrismaClient();
+const prisma$6 = new PrismaClient();
 const createCourseSchema = z.object({
   title: z.string().min(1, "Title is required"),
   slug: z.string().min(1, "Slug is required"),
@@ -1038,7 +1168,7 @@ async function getCourses(req, res) {
         { description: { contains: search, mode: "insensitive" } }
       ];
     }
-    const courses = await prisma$5.course.findMany({
+    const courses = await prisma$6.course.findMany({
       where,
       orderBy: {
         rating: "desc"
@@ -1053,7 +1183,7 @@ async function getCourses(req, res) {
 async function getCourseById(req, res) {
   try {
     const { id } = req.params;
-    const course = await prisma$5.course.findUnique({
+    const course = await prisma$6.course.findUnique({
       where: { id }
     });
     if (!course) {
@@ -1072,11 +1202,11 @@ async function getRecommendedCourses(req, res) {
     if (!userId) {
       return res.status(401).json({ error: "Unauthorized" });
     }
-    const userSkills = await prisma$5.userSkill.findMany({
+    const userSkills = await prisma$6.userSkill.findMany({
       where: { userId },
       include: { skill: true }
     });
-    const applications = await prisma$5.application.findMany({
+    const applications = await prisma$6.application.findMany({
       where: { userId },
       include: {
         job: {
@@ -1100,7 +1230,7 @@ async function getRecommendedCourses(req, res) {
     const missingSkillIds = Array.from(requiredSkillIds).filter(
       (id) => !userSkillIds.has(id)
     );
-    const courses = await prisma$5.course.findMany({
+    const courses = await prisma$6.course.findMany({
       where: {
         status: "active"
       },
@@ -1133,13 +1263,13 @@ async function createCourse(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const body = createCourseSchema.parse(req.body);
-    const existingCourse = await prisma$5.course.findUnique({
+    const existingCourse = await prisma$6.course.findUnique({
       where: { slug: body.slug }
     });
     if (existingCourse) {
       return res.status(400).json({ error: "Course with this slug already exists" });
     }
-    const course = await prisma$5.course.create({
+    const course = await prisma$6.course.create({
       data: {
         title: body.title,
         slug: body.slug,
@@ -1181,13 +1311,13 @@ async function updateCourse(req, res) {
     }
     const { id } = req.params;
     const body = createCourseSchema.partial().parse(req.body);
-    const course = await prisma$5.course.findUnique({
+    const course = await prisma$6.course.findUnique({
       where: { id }
     });
     if (!course) {
       return res.status(404).json({ error: "Course not found" });
     }
-    const updated = await prisma$5.course.update({
+    const updated = await prisma$6.course.update({
       where: { id },
       data: {
         title: body.title,
@@ -1229,13 +1359,13 @@ async function deleteCourse(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const { id } = req.params;
-    const course = await prisma$5.course.findUnique({
+    const course = await prisma$6.course.findUnique({
       where: { id }
     });
     if (!course) {
       return res.status(404).json({ error: "Course not found" });
     }
-    await prisma$5.course.delete({
+    await prisma$6.course.delete({
       where: { id }
     });
     res.json({ message: "Course deleted successfully" });
@@ -1244,7 +1374,7 @@ async function deleteCourse(req, res) {
     res.status(500).json({ error: "Failed to delete course" });
   }
 }
-const prisma$4 = new PrismaClient();
+const prisma$5 = new PrismaClient();
 const createApplicationSchema = z.object({
   jobId: z.string().min(1, "Job ID is required"),
   coverNote: z.string().optional(),
@@ -1262,7 +1392,7 @@ async function getApplications(req, res) {
     if (user?.role === "CANDIDATE") {
       where.userId = userId;
     } else if (user?.role === "EMPLOYER") {
-      const userRecord = await prisma$4.user.findUnique({
+      const userRecord = await prisma$5.user.findUnique({
         where: { id: userId },
         include: { userCompanies: true }
       });
@@ -1286,7 +1416,7 @@ async function getApplications(req, res) {
     if (status) {
       where.status = status;
     }
-    const applications = await prisma$4.application.findMany({
+    const applications = await prisma$5.application.findMany({
       where,
       include: {
         job: {
@@ -1351,7 +1481,7 @@ async function getApplication(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const { applicationId } = req.params;
-    const application = await prisma$4.application.findUnique({
+    const application = await prisma$5.application.findUnique({
       where: { id: applicationId },
       include: {
         job: {
@@ -1395,13 +1525,13 @@ async function createApplication(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const body = createApplicationSchema.parse(req.body);
-    const job = await prisma$4.job.findUnique({
+    const job = await prisma$5.job.findUnique({
       where: { id: body.jobId }
     });
     if (!job) {
       return res.status(404).json({ error: "Job not found" });
     }
-    const existingApplication = await prisma$4.application.findFirst({
+    const existingApplication = await prisma$5.application.findFirst({
       where: {
         userId,
         jobId: body.jobId
@@ -1411,14 +1541,14 @@ async function createApplication(req, res) {
       return res.status(400).json({ error: "You already applied for this job" });
     }
     if (body.cvId) {
-      const cv = await prisma$4.cV.findUnique({
+      const cv = await prisma$5.cV.findUnique({
         where: { id: body.cvId }
       });
       if (!cv || cv.userId !== userId) {
         return res.status(404).json({ error: "CV not found" });
       }
     }
-    const application = await prisma$4.application.create({
+    const application = await prisma$5.application.create({
       data: {
         userId,
         jobId: body.jobId,
@@ -1469,7 +1599,7 @@ async function withdrawApplication(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const { applicationId } = req.params;
-    const application = await prisma$4.application.findUnique({
+    const application = await prisma$5.application.findUnique({
       where: { id: applicationId }
     });
     if (!application) {
@@ -1483,7 +1613,7 @@ async function withdrawApplication(req, res) {
         error: "Cannot withdraw application with status: " + application.status
       });
     }
-    await prisma$4.application.delete({
+    await prisma$5.application.delete({
       where: { id: applicationId }
     });
     res.json({ message: "Application withdrawn successfully" });
@@ -1499,16 +1629,31 @@ async function getRecommendedJobs(req, res) {
     if (!userId) {
       return res.status(401).json({ error: "Unauthorized" });
     }
-    const userSkills = await prisma$4.userSkill.findMany({
-      where: { userId },
-      select: { skillId: true }
+    console.log("[getRecommendedJobs] Fetching recommendations for user:", userId);
+    const userProfile = await prisma$5.user.findUnique({
+      where: { id: userId },
+      select: {
+        address: true,
+        userSkills: {
+          include: {
+            skill: true
+          }
+        }
+      }
     });
-    const userSkillIds = userSkills.map((us) => us.skillId);
-    const appliedJobs = await prisma$4.application.findMany({
+    const userSkillIds = userProfile?.userSkills.map((us) => us.skillId) || [];
+    const userLocation = userProfile?.address;
+    console.log("[getRecommendedJobs] User profile:", {
+      address: userLocation,
+      skillsCount: userSkillIds.length,
+      userSkillIds
+    });
+    const appliedJobs = await prisma$5.application.findMany({
       where: { userId },
       select: { jobId: true }
     });
     const appliedJobIds = appliedJobs.map((app2) => app2.jobId);
+    console.log("[getRecommendedJobs] Applied job IDs to exclude:", appliedJobIds.length);
     let where = {
       NOT: {
         id: {
@@ -1525,8 +1670,12 @@ async function getRecommendedJobs(req, res) {
           }
         }
       };
+      console.log("[getRecommendedJobs] Filtering by skills:", userSkillIds);
+    } else {
+      console.log("[getRecommendedJobs] No user skills found, returning all active jobs");
     }
-    const recommendedJobs = await prisma$4.job.findMany({
+    console.log("[getRecommendedJobs] Query where clause:", JSON.stringify(where, null, 2));
+    const recommendedJobs = await prisma$5.job.findMany({
       where,
       include: {
         company: {
@@ -1535,18 +1684,93 @@ async function getRecommendedJobs(req, res) {
             name: true,
             logoUrl: true
           }
+        },
+        skills: {
+          include: {
+            skill: true
+          }
         }
       },
       orderBy: {
         createdAt: "desc"
       },
-      take: 10
+      take: 15
+      // Get more jobs initially for better filtering
     });
-    res.json({ data: recommendedJobs });
+    console.log("[getRecommendedJobs] Found recommended jobs from DB:", recommendedJobs.length);
+    if (recommendedJobs.length === 0) {
+      if (userSkillIds.length > 0) {
+        console.log("[getRecommendedJobs] No jobs match user skills. User skill IDs:", userSkillIds);
+      } else {
+        console.log("[getRecommendedJobs] User has no skills set, so no recommendations can be made");
+      }
+    }
+    const jobsWithScore = recommendedJobs.map((job) => {
+      let score = 0;
+      const jobSkillIds = job.skills.map((js) => js.skillId);
+      const matchingSkills = jobSkillIds.filter((id) => userSkillIds.includes(id)).length;
+      const skillScore = userSkillIds.length > 0 ? matchingSkills / Math.max(jobSkillIds.length, 1) * 60 : 0;
+      let locationScore = 0;
+      if (userLocation && job.location) {
+        const normalizedUserLocation = normalizeLocation(userLocation);
+        const normalizedJobLocation = normalizeLocation(job.location);
+        if (normalizedUserLocation === normalizedJobLocation) {
+          locationScore = 40;
+        } else if (normalizedJobLocation.includes(normalizedUserLocation) || normalizedUserLocation.includes(normalizedJobLocation)) {
+          locationScore = 30;
+        } else if (isSameCity(normalizedUserLocation, normalizedJobLocation)) {
+          locationScore = 20;
+        }
+      }
+      const totalScore = Math.round(skillScore + locationScore);
+      return {
+        ...job,
+        matchScore: totalScore,
+        skillMatch: matchingSkills,
+        totalSkills: jobSkillIds.length
+      };
+    });
+    console.log("[getRecommendedJobs] Jobs with scores calculated:", jobsWithScore.length);
+    if (jobsWithScore.length > 0) {
+      console.log("[getRecommendedJobs] Sample job match:", {
+        title: jobsWithScore[0].title,
+        matchScore: jobsWithScore[0].matchScore,
+        skillMatch: jobsWithScore[0].skillMatch,
+        totalSkills: jobsWithScore[0].totalSkills
+      });
+    }
+    jobsWithScore.sort((a, b) => {
+      if (b.matchScore !== a.matchScore) {
+        return b.matchScore - a.matchScore;
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+    res.json({ data: jobsWithScore.slice(0, 10) });
   } catch (error) {
     console.error("Get recommended jobs error:", error);
     res.status(500).json({ error: "Failed to fetch recommendations" });
   }
+}
+function normalizeLocation(location) {
+  return location.toLowerCase().trim().replace(/\s+/g, " ");
+}
+function isSameCity(loc1, loc2) {
+  const city1 = loc1.split(",")[0].trim();
+  const city2 = loc2.split(",")[0].trim();
+  const cityMap = {
+    "hà nội": ["hanoi", "ha noi"],
+    "hồ chí minh": ["hcmc", "saigon", "sai gon", "tan binh", "quan 1", "quan 3"],
+    "đà nẵng": ["danang", "da nang"],
+    "hải phòng": ["haiphong", "hai phong"],
+    "cần thơ": ["cantho", "can tho"]
+  };
+  if (city1 === city2) return true;
+  for (const [mainCity, variations] of Object.entries(cityMap)) {
+    if ((city1 === mainCity || variations.includes(city1)) && (city2 === mainCity || variations.includes(city2))) {
+      return true;
+    }
+  }
+  return false;
 }
 async function respondToApplication(req, res) {
   try {
@@ -1559,12 +1783,12 @@ async function respondToApplication(req, res) {
       return res.status(403).json({ error: "Only employers can respond to applications" });
     }
     const { id } = req.params;
-    const { message, status } = req.body;
+    const { message, status, interviewDate } = req.body;
     if (!id) {
       return res.status(400).json({ error: "Application ID is required" });
     }
-    console.log("Responding to application:", { id, message, status, userId });
-    const application = await prisma$4.application.findUnique({
+    console.log("Responding to application:", { id, message, status, interviewDate, userId });
+    const application = await prisma$5.application.findUnique({
       where: { id },
       include: {
         user: {
@@ -1589,10 +1813,10 @@ async function respondToApplication(req, res) {
     if (!application) {
       return res.status(404).json({ error: "Application not found" });
     }
-    const employerJobs = await prisma$4.job.findMany({
+    const employerJobs = await prisma$5.job.findMany({
       where: {
         companyId: {
-          in: (await prisma$4.userCompany.findMany({
+          in: (await prisma$5.userCompany.findMany({
             where: { userId },
             select: { companyId: true }
           })).map((uc) => uc.companyId)
@@ -1615,7 +1839,10 @@ async function respondToApplication(req, res) {
     } else if (message && application.status === "PENDING") {
       updateData.status = "REVIEWING";
     }
-    const updatedApplication = await prisma$4.application.update({
+    if (interviewDate) {
+      updateData.interviewDate = new Date(interviewDate);
+    }
+    const updatedApplication = await prisma$5.application.update({
       where: { id },
       data: updateData,
       include: {
@@ -1638,6 +1865,67 @@ async function respondToApplication(req, res) {
         }
       }
     });
+    const statusChanged = status && status !== application.status;
+    const feedbackUpdated = message !== void 0 && message !== null;
+    const interviewScheduled = interviewDate !== void 0 && interviewDate !== null;
+    console.log("[NOTIFICATION] Checking notification requirements:", {
+      statusChanged,
+      feedbackUpdated,
+      interviewScheduled,
+      candidateId: updatedApplication.userId,
+      candidateEmail: updatedApplication.user.email
+    });
+    if (statusChanged || feedbackUpdated || interviewScheduled) {
+      try {
+        console.log("[NOTIFICATION] Sending update notification to candidate:", updatedApplication.user.email);
+        const { sendApplicationStatusUpdateEmail: sendApplicationStatusUpdateEmail2 } = await Promise.resolve().then(() => emailService);
+        const emailResult = await sendApplicationStatusUpdateEmail2(
+          updatedApplication.user.email,
+          updatedApplication.user.name,
+          updatedApplication.job.title,
+          updatedApplication.job.company.name,
+          status || application.status,
+          message,
+          interviewDate
+        );
+        let messageContent = "";
+        if (statusChanged && feedbackUpdated && interviewScheduled) {
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updatedApplication.job.title} tại ${updatedApplication.job.company.name} thành: ${status}. Phản hồi: ${message}. Lịch phỏng vấn: ${new Date(interviewDate).toLocaleString("vi-VN")}`;
+        } else if (statusChanged && feedbackUpdated) {
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updatedApplication.job.title} tại ${updatedApplication.job.company.name} thành: ${status}. Phản hồi: ${message}`;
+        } else if (statusChanged) {
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updatedApplication.job.title} tại ${updatedApplication.job.company.name} thành: ${status}`;
+        } else if (feedbackUpdated) {
+          messageContent = `Nhà tuyển dụng đã gửi phản hồi cho hồ sơ ứng tuyển vị trí ${updatedApplication.job.title} tại ${updatedApplication.job.company.name}: ${message}`;
+        } else if (interviewScheduled) {
+          messageContent = `Nhà tuyển dụng đã lên lịch phỏng vấn cho vị trí ${updatedApplication.job.title} tại ${updatedApplication.job.company.name}. Thời gian: ${new Date(interviewDate).toLocaleString("vi-VN")}`;
+        }
+        console.log("[NOTIFICATION] Creating message with content:", messageContent);
+        console.log("[NOTIFICATION] For userId:", updatedApplication.userId);
+        const createdMessage = await prisma$5.message.create({
+          data: {
+            content: messageContent,
+            userId: updatedApplication.userId
+          }
+        });
+        console.log("[NOTIFICATION] Message created successfully:", createdMessage.id);
+        console.log("[NOTIFICATION] Message data:", {
+          id: createdMessage.id,
+          userId: createdMessage.userId,
+          content: createdMessage.content.substring(0, 100) + "...",
+          createdAt: createdMessage.createdAt
+        });
+        if (!emailResult.success) {
+          console.warn("[NOTIFICATION] Email sending failed:", emailResult.error);
+        } else {
+          console.log("[NOTIFICATION] Email sent successfully:", emailResult.messageId);
+        }
+      } catch (notificationError) {
+        console.error("[NOTIFICATION] Error sending notification:", notificationError);
+      }
+    } else {
+      console.log("[NOTIFICATION] No notification needed - nothing changed");
+    }
     res.json({
       success: true,
       message: "Response sent successfully",
@@ -1648,7 +1936,7 @@ async function respondToApplication(req, res) {
     res.status(500).json({ error: "Failed to send response" });
   }
 }
-const prisma$3 = new PrismaClient();
+const prisma$4 = new PrismaClient();
 const updateProfileSchema = z.object({
   name: z.string().min(2).optional(),
   phone: z.string().optional(),
@@ -1686,7 +1974,7 @@ async function getCurrentUserProfile(req, res) {
     if (!userId) {
       return res.status(401).json({ error: "Unauthorized" });
     }
-    const userData = await prisma$3.user.findUnique({
+    const userData = await prisma$4.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
@@ -1704,6 +1992,7 @@ async function getCurrentUserProfile(req, res) {
         expectedSalary: true,
         availableDate: true,
         avatarUrl: true,
+        role: true,
         userSkills: {
           select: {
             skill: {
@@ -1746,7 +2035,7 @@ async function getProfile(req, res) {
   try {
     const { id } = req.params;
     console.log("Fetching profile for user ID:", id);
-    const user = await prisma$3.user.findUnique({
+    const user = await prisma$4.user.findUnique({
       where: { id },
       select: {
         id: true,
@@ -1818,7 +2107,7 @@ async function updateProfile(req, res) {
       if (!fs.existsSync(uploadsDir)) {
         fs.mkdirSync(uploadsDir, { recursive: true });
       }
-      const userRecord = await prisma$3.user.findUnique({
+      const userRecord = await prisma$4.user.findUnique({
         where: { id: userId }
       });
       if (userRecord?.avatarUrl) {
@@ -1833,7 +2122,7 @@ async function updateProfile(req, res) {
       fs.writeFileSync(filepath, req.file.buffer);
       updateData.avatarUrl = `/uploads/avatars/${filename}`;
     }
-    const updatedUser = await prisma$3.user.update({
+    const updatedUser = await prisma$4.user.update({
       where: { id: userId },
       data: updateData,
       select: {
@@ -1880,7 +2169,7 @@ async function getSkills(req, res) {
     if (!userId) {
       return res.status(401).json({ error: "Unauthorized" });
     }
-    const userSkills = await prisma$3.userSkill.findMany({
+    const userSkills = await prisma$4.userSkill.findMany({
       where: { userId },
       include: {
         skill: {
@@ -1922,7 +2211,7 @@ async function getAllCandidates(req, res) {
       ];
     }
     const [candidates, total] = await Promise.all([
-      prisma$3.user.findMany({
+      prisma$4.user.findMany({
         where,
         select: {
           id: true,
@@ -1958,7 +2247,7 @@ async function getAllCandidates(req, res) {
         skip,
         take: limitNum
       }),
-      prisma$3.user.count({ where })
+      prisma$4.user.count({ where })
     ]);
     const transformedCandidates = candidates.map((candidate) => ({
       id: candidate.id,
@@ -1996,13 +2285,13 @@ async function addSkill(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const body = addSkillSchema.parse(req.body);
-    const skill = await prisma$3.skill.findUnique({
+    const skill = await prisma$4.skill.findUnique({
       where: { id: body.skillId }
     });
     if (!skill) {
       return res.status(404).json({ error: "Skill not found" });
     }
-    const existingSkill = await prisma$3.userSkill.findUnique({
+    const existingSkill = await prisma$4.userSkill.findUnique({
       where: {
         userId_skillId: {
           userId,
@@ -2013,7 +2302,7 @@ async function addSkill(req, res) {
     if (existingSkill) {
       return res.status(400).json({ error: "User already has this skill" });
     }
-    const userSkill = await prisma$3.userSkill.create({
+    const userSkill = await prisma$4.userSkill.create({
       data: {
         userId,
         skillId: body.skillId,
@@ -2053,7 +2342,7 @@ async function deleteSkill(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const { skillId } = req.params;
-    const userSkill = await prisma$3.userSkill.findUnique({
+    const userSkill = await prisma$4.userSkill.findUnique({
       where: {
         userId_skillId: {
           userId,
@@ -2064,7 +2353,7 @@ async function deleteSkill(req, res) {
     if (!userSkill) {
       return res.status(404).json({ error: "User skill not found" });
     }
-    await prisma$3.userSkill.delete({
+    await prisma$4.userSkill.delete({
       where: {
         userId_skillId: {
           userId,
@@ -2080,7 +2369,7 @@ async function deleteSkill(req, res) {
 }
 async function getAllSkills(req, res) {
   try {
-    const skills = await prisma$3.skill.findMany({
+    const skills = await prisma$4.skill.findMany({
       select: {
         id: true,
         name: true,
@@ -2103,7 +2392,7 @@ async function getCVs(req, res) {
     if (!userId) {
       return res.status(401).json({ error: "Unauthorized" });
     }
-    const cvs = await prisma$3.cV.findMany({
+    const cvs = await prisma$4.cV.findMany({
       where: { userId },
       select: {
         id: true,
@@ -2144,7 +2433,7 @@ async function uploadCV(req, res) {
     const sanitizedFilename = `${userId}-${timestamp}-${originalFilename}`;
     const filepath = path.join(uploadsDir, sanitizedFilename);
     fs.writeFileSync(filepath, req.file.buffer);
-    const cv = await prisma$3.cV.create({
+    const cv = await prisma$4.cV.create({
       data: {
         userId,
         fileName: originalFilename,
@@ -2179,7 +2468,7 @@ async function deleteCV(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const { cvId } = req.params;
-    const cv = await prisma$3.cV.findUnique({
+    const cv = await prisma$4.cV.findUnique({
       where: { id: cvId }
     });
     if (!cv || cv.userId !== userId) {
@@ -2189,7 +2478,7 @@ async function deleteCV(req, res) {
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
-    await prisma$3.cV.delete({
+    await prisma$4.cV.delete({
       where: { id: cvId }
     });
     res.json({ message: "CV deleted successfully" });
@@ -2205,7 +2494,7 @@ async function getUserCompanies(req, res) {
     if (!userId) {
       return res.status(401).json({ error: "Unauthorized" });
     }
-    const userCompanies = await prisma$3.userCompany.findMany({
+    const userCompanies = await prisma$4.userCompany.findMany({
       where: { userId },
       include: {
         company: {
@@ -2234,7 +2523,7 @@ async function getSavedJobs(req, res) {
     if (!userId) {
       return res.status(401).json({ error: "Unauthorized" });
     }
-    const savedJobs = await prisma$3.savedJob.findMany({
+    const savedJobs = await prisma$4.savedJob.findMany({
       where: { userId },
       include: {
         job: {
@@ -2271,13 +2560,13 @@ async function saveJob(req, res) {
     if (!jobId) {
       return res.status(400).json({ error: "Job ID is required" });
     }
-    const job = await prisma$3.job.findUnique({
+    const job = await prisma$4.job.findUnique({
       where: { id: jobId }
     });
     if (!job) {
       return res.status(404).json({ error: "Job not found" });
     }
-    const existingSavedJob = await prisma$3.savedJob.findUnique({
+    const existingSavedJob = await prisma$4.savedJob.findUnique({
       where: {
         userId_jobId: {
           userId,
@@ -2288,7 +2577,7 @@ async function saveJob(req, res) {
     if (existingSavedJob) {
       return res.status(400).json({ error: "Job already saved" });
     }
-    const savedJob = await prisma$3.savedJob.create({
+    const savedJob = await prisma$4.savedJob.create({
       data: {
         userId,
         jobId
@@ -2327,7 +2616,7 @@ async function unsaveJob(req, res) {
     if (!jobId) {
       return res.status(400).json({ error: "Job ID is required" });
     }
-    const savedJob = await prisma$3.savedJob.findUnique({
+    const savedJob = await prisma$4.savedJob.findUnique({
       where: {
         userId_jobId: {
           userId,
@@ -2338,7 +2627,7 @@ async function unsaveJob(req, res) {
     if (!savedJob) {
       return res.status(404).json({ error: "Saved job not found" });
     }
-    await prisma$3.savedJob.delete({
+    await prisma$4.savedJob.delete({
       where: {
         userId_jobId: {
           userId,
@@ -2359,19 +2648,19 @@ async function getDashboardStats$1(req, res) {
     if (!userId) {
       return res.status(401).json({ error: "Unauthorized" });
     }
-    const totalApplications = await prisma$3.application.count({
+    const totalApplications = await prisma$4.application.count({
       where: { userId }
     });
-    const pendingApplications = await prisma$3.application.count({
+    const pendingApplications = await prisma$4.application.count({
       where: {
         userId,
         status: "PENDING"
       }
     });
-    const viewCount = await prisma$3.profileView.count({
+    const viewCount = await prisma$4.profileView.count({
       where: { viewedId: userId }
     });
-    const savedJobsCount = await prisma$3.savedJob.count({
+    const savedJobsCount = await prisma$4.savedJob.count({
       where: { userId }
     });
     res.json({
@@ -2393,20 +2682,218 @@ const handleDemo = (req, res) => {
   };
   res.status(200).json(response);
 };
+const prisma$3 = new PrismaClient();
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || "smtp.gmail.com",
+  port: parseInt(process.env.SMTP_PORT || "587"),
+  secure: false,
+  // true for 465, false for other ports
+  auth: {
+    user: process.env.SMTP_USER || "",
+    pass: process.env.SMTP_PASSWORD || ""
+  }
+});
+transporter.verify((error, success) => {
+  if (error) {
+    console.error("Email transporter configuration error:", error);
+  } else {
+    console.log("Email transporter is ready to send messages");
+  }
+});
+async function sendVerificationEmail(email, name, verificationCode) {
+  try {
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+      console.error("SMTP configuration missing. Cannot send verification email.");
+      return { success: false, error: "Email service not configured" };
+    }
+    const verificationLink = `${process.env.FRONTEND_URL || "http://localhost:5173"}/verify-email?code=${verificationCode}&email=${encodeURIComponent(email)}`;
+    const mailOptions = {
+      from: process.env.SMTP_USER,
+      to: email,
+      subject: "Xác nhận địa chỉ email của bạn - Email Verification",
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">Chào mừng bạn đến với nền tảng của chúng tôi!</h2>
+          <p>Xin chào <strong>${name}</strong>,</p>
+          <p>Cảm ơn bạn đã đăng ký tài khoản. Vui lòng xác nhận địa chỉ email của bạn bằng cách nhấp vào nút bên dưới:</p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${verificationLink}" 
+               style="background-color: #3b82f6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+              Xác nhận Email
+            </a>
+          </div>
+          
+          <p>Nếu nút trên không hoạt động, vui lòng sao chép và dán đường link sau vào trình duyệt:</p>
+          <p style="word-break: break-all; background-color: #f3f4f6; padding: 10px; border-radius: 4px;">
+            ${verificationLink}
+          </p>
+          
+          <p>Mã xác nhận của bạn là: <strong>${verificationCode}</strong></p>
+          
+          <p>Lưu ý: Mã xác nhận này sẽ hết hạn sau 24 giờ.</p>
+          
+          <p>Nếu bạn không đăng ký tài khoản, vui lòng bỏ qua email này.</p>
+          
+          <hr style="margin: 20px 0; border: none; border-top: 1px solid #e5e7eb;">
+          <p style="color: #6b7280; font-size: 14px;">
+            Đây là email tự động, vui lòng không trả lời email này.<br>
+            © ${(/* @__PURE__ */ new Date()).getFullYear()} Nền tảng của chúng tôi. Tất cả quyền được bảo lưu.
+          </p>
+        </div>
+      `
+    };
+    const info = await transporter.sendMail(mailOptions);
+    console.log("Verification email sent:", info.messageId);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error("Error sending verification email:", error);
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
+  }
+}
+function generateVerificationCode() {
+  return Math.random().toString(36).substring(2, 10).toUpperCase();
+}
+async function verifyEmailCode(email, code) {
+  try {
+    console.log("🔍 [VERIFY EMAIL CODE] Input email:", email);
+    console.log("🔍 [VERIFY EMAIL CODE] Input code:", code);
+    const user = await prisma$3.user.findUnique({
+      where: { email }
+    });
+    console.log("🔍 [VERIFY EMAIL CODE] User found:", !!user);
+    if (user) {
+      console.log("🔍 [VERIFY EMAIL CODE] User email in DB:", user.email);
+      console.log("🔍 [VERIFY EMAIL CODE] Stored verification code:", user.verificationCode);
+      console.log("🔍 [VERIFY EMAIL CODE] Is verified:", user.isVerified);
+    }
+    if (!user) {
+      return { success: false, message: "Người dùng không tồn tại" };
+    }
+    if (user.isVerified) {
+      return { success: false, message: "Email đã được xác nhận trước đó" };
+    }
+    if (user.verificationCode?.toUpperCase() !== code.toUpperCase()) {
+      return { success: false, message: "Mã xác nhận không chính xác" };
+    }
+    if (!user.verificationCodeExpires || user.verificationCodeExpires < /* @__PURE__ */ new Date()) {
+      return { success: false, message: "Mã xác nhận đã hết hạn" };
+    }
+    await prisma$3.user.update({
+      where: { email },
+      data: {
+        isVerified: true,
+        verificationCode: null,
+        verificationCodeExpires: null
+      }
+    });
+    return { success: true, message: "Xác nhận email thành công", userId: user.id };
+  } catch (error) {
+    console.error("Error verifying email code:", error);
+    return { success: false, message: "Lỗi xác nhận email" };
+  }
+}
+async function sendApplicationStatusUpdateEmail(candidateEmail, candidateName, jobTitle, companyName, newStatus, feedback, interviewDate) {
+  try {
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+      console.error("SMTP configuration missing. Cannot send status update email.");
+      return { success: false, error: "Email service not configured" };
+    }
+    const statusTranslations = {
+      "PENDING": "Chờ xét duyệt",
+      "REVIEWING": "Đang xem xét",
+      "INTERVIEW": "Phỏng vấn",
+      "OFFER": "Đã chấp nhận",
+      "REJECTED": "Từ chối"
+    };
+    const statusText = statusTranslations[newStatus] || newStatus;
+    const formattedInterviewDate = interviewDate ? new Date(interviewDate).toLocaleString("vi-VN") : null;
+    const mailOptions = {
+      from: process.env.SMTP_USER,
+      to: candidateEmail,
+      subject: `Cập nhật trạng thái hồ sơ ứng tuyển - ${jobTitle} tại ${companyName}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #3b82f6;">Cập nhật trạng thái hồ sơ ứng tuyển</h2>
+          <p>Xin chào <strong>${candidateName}</strong>,</p>
+          
+          <p>Chúng tôi muốn thông báo với bạn về việc cập nhật trạng thái hồ sơ ứng tuyển cho vị trí:</p>
+          
+          <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
+            <h3 style="color: #333; margin-top: 0;">${jobTitle}</h3>
+            <p style="color: #6b7280; margin-bottom: 0;"><strong>Công ty:</strong> ${companyName}</p>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <p style="font-size: 14px; color: #6b7280; margin-bottom: 10px;">Trạng thái mới của bạn:</p>
+            <div style="display: inline-block; background-color: #3b82f6; color: white; padding: 12px 30px; border-radius: 8px; font-weight: bold; font-size: 16px;">
+              ${statusText}
+            </div>
+          </div>
+          
+          ${feedback ? `
+            <div style="background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin: 20px 0; border-radius: 4px;">
+              <h4 style="margin-top: 0; color: #92400e;">Phản hồi từ nhà tuyển dụng:</h4>
+              <p style="color: #333; line-height: 1.6;">${feedback.replace(/\n/g, "<br>")}</p>
+            </div>
+          ` : ""}
+          
+          ${formattedInterviewDate ? `
+            <div style="background-color: #dbeafe; border-left: 4px solid #3b82f6; padding: 15px; margin: 20px 0; border-radius: 4px;">
+              <h4 style="margin-top: 0; color: #1e40af;">📅 Lịch hẹn phỏng vấn:</h4>
+              <p style="color: #333; font-size: 16px; font-weight: bold;">${formattedInterviewDate}</p>
+              <p style="color: #6b7280; font-size: 14px; margin-top: 10px;">Vui lòng chuẩn bị đầy đủ và đến đúng giờ. Nếu có bất kỳ thay đổi nào, chúng tôi sẽ thông báo sớm.</p>
+            </div>
+          ` : ""}
+          
+          <div style="background-color: #dbeafe; padding: 15px; border-radius: 8px; margin: 20px 0;">
+            <p style="margin: 0; font-size: 14px;">
+              <strong>💡 Gợi ý:</strong> Bạn có thể đăng nhập vào tài khoản của mình để xem chi tiết hồ sơ và các cập nhật mới nhất từ nhà tuyển dụng.
+            </p>
+          </div>
+          
+          <p style="color: #6b7280; font-size: 14px;">
+            Nếu bạn có bất kỳ câu hỏi nào, vui lòng liên hệ với chúng tôi qua email này.
+          </p>
+          
+          <hr style="margin: 20px 0; border: none; border-top: 1px solid #e5e7eb;">
+          <p style="color: #6b7280; font-size: 14px;">
+            Chúc bạn một ngày tốt lành!<br>
+            <strong>Đội ngũ tuyển dụng ${companyName}</strong>
+          </p>
+        </div>
+      `
+    };
+    const info = await transporter.sendMail(mailOptions);
+    console.log("[EMAIL SENT] Application status update email sent:", info.messageId);
+    console.log("[EMAIL DETAILS] To:", candidateEmail, "| Job:", jobTitle, "| Company:", companyName, "| Status:", newStatus, "| Interview:", formattedInterviewDate || "No");
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error("Error sending application status update email:", error);
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
+  }
+}
+const emailService = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+  __proto__: null,
+  generateVerificationCode,
+  sendApplicationStatusUpdateEmail,
+  sendVerificationEmail,
+  verifyEmailCode
+}, Symbol.toStringTag, { value: "Module" }));
 const prisma$2 = new PrismaClient();
 const JWT_SECRET$1 = process.env.JWT_SECRET || "your-secret-key-change-in-production";
 const registerSchema = z.object({
   email: z.string().email("Invalid email format"),
   password: z.string().min(6, "Password must be at least 6 characters"),
   name: z.string().min(2, "Name must be at least 2 characters"),
-  role: z.enum(["CANDIDATE", "EMPLOYER"]).default("CANDIDATE"),
+  role: z.nativeEnum(Role).default("CANDIDATE"),
   phone: z.string().optional(),
   companyId: z.string().optional()
 });
 const loginSchema = z.object({
-  email: z.string().email("Invalid email format"),
-  password: z.string().min(1, "Password is required"),
-  role: z.enum(["CANDIDATE", "EMPLOYER"]).optional()
+  email: z.string().email("Invalid email format").optional(),
+  password: z.string().optional(),
+  role: z.nativeEnum(Role).optional()
   // Optional: validate nếu frontend gửi
 });
 async function postRegister(req, res) {
@@ -2420,13 +2907,19 @@ async function postRegister(req, res) {
       return res.status(400).json({ error: "Email already registered" });
     }
     const passwordHash = await bcrypt.hash(body.password, 10);
+    const verificationCode = generateVerificationCode();
+    const verificationCodeExpires = new Date(Date.now() + 24 * 60 * 60 * 1e3);
     const user = await prisma$2.user.create({
       data: {
         email: body.email,
         name: body.name,
         passwordHash,
         role: body.role,
-        phone: body.phone
+        phone: body.phone,
+        isVerified: false,
+        // Set to false initially
+        verificationCode,
+        verificationCodeExpires
         // companyId is handled through UserCompany relation now
         // We'll create the relation after user creation if needed
       },
@@ -2436,23 +2929,23 @@ async function postRegister(req, res) {
         name: true,
         role: true,
         phone: true,
+        isVerified: true,
         // companyId is handled through UserCompany relation now
         createdAt: true
       }
     });
-    const token = jwt.sign(
-      {
-        userId: user.id,
-        email: user.email,
-        role: user.role
-      },
-      JWT_SECRET$1,
-      { expiresIn: "7d" }
-    );
+    try {
+      const emailResult = await sendVerificationEmail(user.email, user.name, verificationCode);
+      if (!emailResult.success) {
+        console.warn("Failed to send verification email:", emailResult.error);
+      }
+    } catch (emailError) {
+      console.error("Error sending verification email:", emailError);
+    }
     res.status(201).json({
-      message: "User registered successfully",
-      user,
-      token
+      message: "User registered successfully. Please check your email to verify your account.",
+      user
+      // Don't send token yet - user needs to verify email first
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -2470,6 +2963,9 @@ async function postLogin(req, res) {
     console.log("Login request body:", req.body);
     const body = loginSchema.parse(req.body);
     console.log("Body parsed successfully:", body);
+    if (body.role === "GUEST") {
+      return await handleGuestLogin(body, res);
+    }
     const user = await prisma$2.user.findUnique({
       where: { email: body.email }
       // include user companies relation
@@ -2490,6 +2986,12 @@ async function postLogin(req, res) {
     console.log("Password valid:", isValidPassword);
     if (!isValidPassword) {
       return res.status(401).json({ error: "Invalid email or password" });
+    }
+    if (!user.isVerified) {
+      return res.status(401).json({
+        error: "Email chưa được xác nhận. Vui lòng kiểm tra email và xác nhận tài khoản trước khi đăng nhập.",
+        needsVerification: true
+      });
     }
     if (body.role && user.role !== body.role && user.role !== "ADMIN") {
       return res.status(403).json({
@@ -2527,15 +3029,60 @@ async function postLogin(req, res) {
     res.status(500).json({ error: "Login failed" });
   }
 }
+async function handleGuestLogin(body, res) {
+  try {
+    const timestamp = Date.now();
+    const guestEmail = `guest_${timestamp}@guest.local`;
+    const guestName = `Guest User ${timestamp.toString().slice(-6)}`;
+    const guestUser = await prisma$2.user.create({
+      data: {
+        email: guestEmail,
+        name: guestName,
+        passwordHash: "",
+        // No password for guests
+        role: "GUEST",
+        isVerified: true,
+        // Auto-verify guest users
+        isActive: true
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        createdAt: true
+      }
+    });
+    const token = jwt.sign(
+      {
+        userId: guestUser.id,
+        email: guestUser.email,
+        role: guestUser.role
+      },
+      JWT_SECRET$1,
+      { expiresIn: "24h" }
+      // Guests have shorter session
+    );
+    console.log("Guest user created:", guestUser.id);
+    res.json({
+      message: "Guest login successful",
+      user: guestUser,
+      token
+    });
+  } catch (error) {
+    console.error("Guest login error:", error);
+    res.status(500).json({ error: "Guest login failed" });
+  }
+}
 const uploadDir = path$1.join(process.cwd(), "uploads");
 if (!fs$1.existsSync(uploadDir)) fs$1.mkdirSync(uploadDir, { recursive: true });
-const upload$3 = multer({ dest: uploadDir });
+const upload$4 = multer({ dest: uploadDir });
 const postUploadCV = [
-  upload$3.single("file"),
+  upload$4.single("file"),
   async (req, res) => {
     const user = req.user;
     if (!req.file) return res.status(400).json({ error: "Missing file" });
-    const cv = await prisma$7.cV.create({
+    const cv = await prisma$8.cV.create({
       data: { userId: user.userId, filePath: req.file.path }
     });
     return res.json({ id: cv.id, filePath: cv.filePath });
@@ -2543,12 +3090,110 @@ const postUploadCV = [
 ];
 const getMe = async (req, res) => {
   const user = req.user;
-  const me = await prisma$7.user.findUnique({
+  const me = await prisma$8.user.findUnique({
     where: { id: user.userId },
     select: { id: true, name: true, email: true, role: true, avatarUrl: true }
   });
   return res.json({ user: me });
 };
+v2.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET
+});
+const companyLogoStorage = new CloudinaryStorage({
+  cloudinary: v2,
+  params: async (req, file) => {
+    return {
+      folder: "FYP TUYỂN DỤNG/logo cty",
+      format: "png",
+      public_id: "logo-" + Date.now() + "-" + Math.round(Math.random() * 1e9),
+      transformation: [
+        { width: 500, height: 500, crop: "limit" },
+        { quality: "auto" },
+        { fetch_format: "auto" }
+      ]
+    };
+  }
+});
+const avatarStorage = new CloudinaryStorage({
+  cloudinary: v2,
+  params: async (req, file) => {
+    return {
+      folder: "FYP TUYỂN DỤNG/user-avatars",
+      format: "png",
+      public_id: "avatar-" + Date.now() + "-" + Math.round(Math.random() * 1e9),
+      transformation: [
+        { width: 300, height: 300, crop: "limit" },
+        { quality: "auto" },
+        { fetch_format: "auto" }
+      ]
+    };
+  }
+});
+const courseImageStorage = new CloudinaryStorage({
+  cloudinary: v2,
+  params: async (req, file) => {
+    return {
+      folder: "FYP TUYỂN DỤNG/course-images",
+      format: "jpg",
+      public_id: "course-" + Date.now() + "-" + Math.round(Math.random() * 1e9),
+      transformation: [
+        { width: 800, crop: "limit" },
+        { quality: "auto" },
+        { fetch_format: "auto" }
+      ]
+    };
+  }
+});
+const blogImageStorage = new CloudinaryStorage({
+  cloudinary: v2,
+  params: async (req, file) => {
+    return {
+      folder: "FYP TUYỂN DỤNG/blog-images",
+      format: "jpg",
+      public_id: "blog-" + Date.now() + "-" + Math.round(Math.random() * 1e9),
+      transformation: [
+        { width: 1200, crop: "limit" },
+        { quality: "auto" },
+        { fetch_format: "auto" }
+      ]
+    };
+  }
+});
+const mediaStorage$1 = new CloudinaryStorage({
+  cloudinary: v2,
+  params: async (req, file) => {
+    let format = "auto";
+    if (file.mimetype.includes("png")) {
+      format = "png";
+    } else if (file.mimetype.includes("gif")) {
+      format = "gif";
+    } else if (file.mimetype.includes("webp")) {
+      format = "webp";
+    } else {
+      format = "jpg";
+    }
+    return {
+      folder: "FYP TUYỂN DỤNG/media",
+      format,
+      public_id: "media-" + Date.now() + "-" + Math.round(Math.random() * 1e9),
+      transformation: [
+        { quality: "auto:good" },
+        { fetch_format: "auto" }
+      ]
+    };
+  }
+});
+const cloudinary = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+  __proto__: null,
+  avatarStorage,
+  blogImageStorage,
+  cloudinary: v2,
+  companyLogoStorage,
+  courseImageStorage,
+  mediaStorage: mediaStorage$1
+}, Symbol.toStringTag, { value: "Module" }));
 const companySchema = z.object({
   name: z.string().min(2),
   website: z.string().url().optional().nullable(),
@@ -2559,21 +3204,8 @@ const companySchema = z.object({
   location: z.string().optional().nullable(),
   industryId: z.string().optional().nullable()
 });
-const storage$2 = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const uploadPath = "uploads/company-logos";
-    if (!fs.existsSync(uploadPath)) {
-      fs.mkdirSync(uploadPath, { recursive: true });
-    }
-    cb(null, uploadPath);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    cb(null, "logo-" + uniqueSuffix + path.extname(file.originalname));
-  }
-});
-const upload$2 = multer({
-  storage: storage$2,
+const upload$3 = multer({
+  storage: companyLogoStorage,
   limits: { fileSize: 5 * 1024 * 1024 },
   // 5MB limit
   fileFilter: (req, file, cb) => {
@@ -2584,7 +3216,7 @@ const upload$2 = multer({
     }
   }
 });
-const uploadLogoMiddleware = upload$2;
+const uploadLogoMiddleware = upload$3;
 const getCompanies = async (req, res) => {
   try {
     const {
@@ -2601,8 +3233,8 @@ const getCompanies = async (req, res) => {
     if (name) where.name = { contains: name };
     if (location) where.location = { contains: location };
     if (industryId) where.industryId = industryId;
-    const total = await prisma$7.company.count({ where });
-    const companies = await prisma$7.company.findMany({
+    const total = await prisma$8.company.count({ where });
+    const companies = await prisma$8.company.findMany({
       where,
       include: {
         industry: true,
@@ -2636,7 +3268,7 @@ const getCompanies = async (req, res) => {
 const getCompanyById = async (req, res) => {
   try {
     const { id } = req.params;
-    const company = await prisma$7.company.findUnique({
+    const company = await prisma$8.company.findUnique({
       where: { id },
       include: {
         industry: true,
@@ -2677,7 +3309,7 @@ const createCompany = async (req, res) => {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.flatten() });
     }
-    const company = await prisma$7.company.create({
+    const company = await prisma$8.company.create({
       data: {
         name: parsed.data.name,
         website: parsed.data.website,
@@ -2689,14 +3321,14 @@ const createCompany = async (req, res) => {
         logoUrl: parsed.data.logoUrl
       }
     });
-    await prisma$7.userCompany.create({
+    await prisma$8.userCompany.create({
       data: {
         userId: user.userId,
         companyId: company.id,
         role: "OWNER"
       }
     });
-    const fullCompany = await prisma$7.company.findUnique({
+    const fullCompany = await prisma$8.company.findUnique({
       where: { id: company.id },
       include: {
         industry: true
@@ -2718,14 +3350,14 @@ const updateCompany$1 = async (req, res) => {
     console.log(`[DEBUG] Update company request for ID: ${id}`);
     console.log(`[DEBUG] User ID: ${user.userId}, Role: ${user.role}`);
     console.log(`[DEBUG] Request body:`, req.body);
-    const company = await prisma$7.company.findUnique({
+    const company = await prisma$8.company.findUnique({
       where: { id }
     });
     if (!company) {
       console.log(`[ERROR] Company not found for ID: ${id}`);
       return res.status(404).json({ error: "Company not found" });
     }
-    const userWithCompany = await prisma$7.user.findUnique({
+    const userWithCompany = await prisma$8.user.findUnique({
       where: { id: user.userId },
       include: { userCompanies: { include: { company: true } } }
     });
@@ -2740,7 +3372,7 @@ const updateCompany$1 = async (req, res) => {
       return res.status(400).json({ error: parsed.error.flatten() });
     }
     console.log(`[DEBUG] Parsed data:`, parsed.data);
-    const updatedCompany = await prisma$7.company.update({
+    const updatedCompany = await prisma$8.company.update({
       where: { id },
       data: {
         ...parsed.data,
@@ -2774,14 +3406,14 @@ const uploadCompanyLogo = async (req, res) => {
       console.log(`[ERROR] No file uploaded for company ID: ${id}`);
       return res.status(400).json({ error: "No file uploaded" });
     }
-    const company = await prisma$7.company.findUnique({
+    const company = await prisma$8.company.findUnique({
       where: { id }
     });
     if (!company) {
       console.log(`[ERROR] Company not found for ID: ${id}`);
       return res.status(404).json({ error: "Company not found" });
     }
-    const userWithCompany = await prisma$7.user.findUnique({
+    const userWithCompany = await prisma$8.user.findUnique({
       where: { id: user.userId },
       include: { userCompanies: { include: { company: true } } }
     });
@@ -2790,9 +3422,53 @@ const uploadCompanyLogo = async (req, res) => {
       console.log(`[ERROR] User ${user.userId} not authorized to update company ${id}`);
       return res.status(403).json({ error: "Not authorized to update this company" });
     }
-    const fileUrl = `/uploads/company-logos/${req.file.filename}`;
-    console.log(`[DEBUG] Generated file URL: ${fileUrl}`);
-    const updatedCompany = await prisma$7.company.update({
+    const fileUrl = req.file.path;
+    console.log(`[DEBUG] Generated Cloudinary URL: ${fileUrl}`);
+    if (company.logoUrl) {
+      try {
+        let publicId = null;
+        if (company.logoUrl.includes("cloudinary.com")) {
+          try {
+            const url = new URL(company.logoUrl);
+            const pathParts = url.pathname.split("/");
+            const uploadIndex = pathParts.indexOf("upload");
+            if (uploadIndex !== -1 && uploadIndex + 1 < pathParts.length) {
+              let extractedPublicId = pathParts[uploadIndex + 1];
+              if (extractedPublicId && extractedPublicId.startsWith("v") && !isNaN(Number(extractedPublicId.substring(1)))) {
+                if (uploadIndex + 2 < pathParts.length) {
+                  extractedPublicId = pathParts[uploadIndex + 2];
+                }
+              }
+              if (extractedPublicId) {
+                publicId = extractedPublicId.split(".")[0];
+              }
+            }
+          } catch (urlError) {
+            console.error("Error parsing Cloudinary URL:", urlError);
+            const parts = company.logoUrl.split("/");
+            const lastPart = parts[parts.length - 1];
+            publicId = lastPart.split(".")[0];
+          }
+        } else {
+          console.log("Skipping Cloudinary deletion for non-Cloudinary URL:", company.logoUrl);
+        }
+        if (publicId) {
+          await new Promise((resolve, reject) => {
+            v2.uploader.destroy(publicId, (result, error) => {
+              if (error) {
+                console.error("Error deleting old image from Cloudinary:", error);
+              } else {
+                console.log("Successfully deleted old image from Cloudinary:", result);
+              }
+              resolve(result);
+            });
+          });
+        }
+      } catch (cloudinaryError) {
+        console.error("Unexpected error during old image Cloudinary deletion:", cloudinaryError);
+      }
+    }
+    const updatedCompany = await prisma$8.company.update({
       where: { id },
       data: {
         logoUrl: fileUrl
@@ -2806,6 +3482,191 @@ const uploadCompanyLogo = async (req, res) => {
     });
   } catch (error) {
     console.error("[ERROR] Error uploading company logo:", error);
+    return res.status(500).json({ error: "Failed to upload company logo" });
+  }
+};
+const deleteCompanyLogo = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = req.user;
+    console.log(`[DEBUG] Delete logo request for company ID: ${id}`);
+    console.log(`[DEBUG] User ID: ${user.userId}, Role: ${user.role}`);
+    const company = await prisma$8.company.findUnique({
+      where: { id }
+    });
+    if (!company) {
+      console.log(`[ERROR] Company not found for ID: ${id}`);
+      return res.status(404).json({ error: "Company not found" });
+    }
+    const userWithCompany = await prisma$8.user.findUnique({
+      where: { id: user.userId },
+      include: { userCompanies: { include: { company: true } } }
+    });
+    const hasCompanyAccess = userWithCompany?.userCompanies?.some((uc) => uc.companyId === id);
+    if (user.role !== "ADMIN" && !hasCompanyAccess) {
+      console.log(`[ERROR] User ${user.userId} not authorized to update company ${id}`);
+      return res.status(403).json({ error: "Not authorized to update this company" });
+    }
+    if (company.logoUrl) {
+      try {
+        let publicId = null;
+        if (company.logoUrl.includes("cloudinary.com")) {
+          try {
+            const url = new URL(company.logoUrl);
+            const pathParts = url.pathname.split("/");
+            const uploadIndex = pathParts.indexOf("upload");
+            if (uploadIndex !== -1 && uploadIndex + 1 < pathParts.length) {
+              let extractedPublicId = pathParts[uploadIndex + 1];
+              if (extractedPublicId && extractedPublicId.startsWith("v") && !isNaN(Number(extractedPublicId.substring(1)))) {
+                if (uploadIndex + 2 < pathParts.length) {
+                  extractedPublicId = pathParts[uploadIndex + 2];
+                }
+              }
+              if (extractedPublicId) {
+                publicId = extractedPublicId.split(".")[0];
+              }
+            }
+          } catch (urlError) {
+            console.error("Error parsing Cloudinary URL:", urlError);
+            const parts = company.logoUrl.split("/");
+            const lastPart = parts[parts.length - 1];
+            publicId = lastPart.split(".")[0];
+          }
+        } else {
+          console.log("Skipping Cloudinary deletion for non-Cloudinary URL:", company.logoUrl);
+        }
+        if (publicId) {
+          await new Promise((resolve, reject) => {
+            v2.uploader.destroy(publicId, (result, error) => {
+              if (error) {
+                console.error("Error deleting image from Cloudinary:", error);
+              } else {
+                console.log("Successfully deleted image from Cloudinary:", result);
+              }
+              resolve(result);
+            });
+          });
+        }
+      } catch (cloudinaryError) {
+        console.error("Unexpected error during Cloudinary deletion:", cloudinaryError);
+      }
+    }
+    const updatedCompany = await prisma$8.company.update({
+      where: { id },
+      data: {
+        logoUrl: null
+      }
+    });
+    console.log(`[SUCCESS] Logo deleted successfully for company ${id}`);
+    return res.json({
+      message: "Company logo deleted successfully",
+      company: updatedCompany
+    });
+  } catch (error) {
+    console.error("[ERROR] Error deleting company logo:", error);
+    return res.status(500).json({ error: "Failed to delete company logo" });
+  }
+};
+const deleteCompany = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = req.user;
+    console.log(`[DEBUG] Delete company request for ID: ${id}`);
+    console.log(`[DEBUG] User ID: ${user.userId}, Role: ${user.role}`);
+    const company = await prisma$8.company.findUnique({
+      where: { id }
+    });
+    if (!company) {
+      console.log(`[ERROR] Company not found for ID: ${id}`);
+      return res.status(404).json({ error: "Company not found" });
+    }
+    if (user.role !== "ADMIN") {
+      const userWithCompany = await prisma$8.user.findUnique({
+        where: { id: user.userId },
+        include: { userCompanies: { include: { company: true } } }
+      });
+      const hasCompanyAccess = userWithCompany?.userCompanies?.some((uc) => uc.companyId === id);
+      if (!hasCompanyAccess) {
+        console.log(`[ERROR] User ${user.userId} not authorized to delete company ${id}`);
+        return res.status(403).json({ error: "Not authorized to delete this company" });
+      }
+    }
+    const companyWithJobs = await prisma$8.company.findUnique({
+      where: { id },
+      include: {
+        jobs: {
+          select: {
+            id: true
+          }
+        }
+      }
+    });
+    if (companyWithJobs && companyWithJobs.jobs.length > 0) {
+      return res.status(400).json({
+        error: "Cannot delete company with active jobs. Please delete all jobs first."
+      });
+    }
+    if (company.logoUrl && company.logoUrl.includes("cloudinary.com")) {
+      try {
+        let publicId = null;
+        const url = new URL(company.logoUrl);
+        const pathParts = url.pathname.split("/");
+        const uploadIndex = pathParts.indexOf("upload");
+        if (uploadIndex !== -1 && uploadIndex + 1 < pathParts.length) {
+          let extractedPublicId = pathParts[uploadIndex + 1];
+          if (extractedPublicId && extractedPublicId.startsWith("v") && !isNaN(Number(extractedPublicId.substring(1)))) {
+            if (uploadIndex + 2 < pathParts.length) {
+              extractedPublicId = pathParts[uploadIndex + 2];
+            }
+          }
+          if (extractedPublicId) {
+            publicId = extractedPublicId.split(".")[0];
+          }
+        }
+        if (publicId) {
+          await new Promise((resolve, reject) => {
+            v2.uploader.destroy(publicId, (result, error) => {
+              if (error) {
+                console.error("Error deleting company logo from Cloudinary:", error);
+              } else {
+                console.log("Successfully deleted company logo from Cloudinary:", result);
+              }
+              resolve(result);
+            });
+          });
+        }
+      } catch (cloudinaryError) {
+        console.error("Unexpected error during Cloudinary logo deletion:", cloudinaryError);
+      }
+    }
+    await prisma$8.company.delete({ where: { id } });
+    console.log(`[SUCCESS] Company deleted successfully: ${id}`);
+    return res.json({
+      message: "Company deleted successfully"
+    });
+  } catch (error) {
+    console.error("[ERROR] Error deleting company:", error);
+    return res.status(500).json({ error: "Failed to delete company" });
+  }
+};
+const uploadLogoTemp = async (req, res) => {
+  try {
+    const user = req.user;
+    console.log(`[DEBUG] Upload temporary logo request`);
+    console.log(`[DEBUG] User ID: ${user.userId}, Role: ${user.role}`);
+    if (!req.file) {
+      console.log(`[ERROR] No file uploaded`);
+      return res.status(400).json({ error: "No file uploaded" });
+    }
+    const fileUrl = req.file.path;
+    console.log(`[DEBUG] Generated Cloudinary URL: ${fileUrl}`);
+    console.log(`[SUCCESS] Logo uploaded successfully to temp storage`);
+    return res.json({
+      message: "Company logo uploaded successfully",
+      imageUrl: fileUrl
+    });
+  } catch (error) {
+    console.error("[ERROR] Error uploading temporary company logo:", error);
     return res.status(500).json({ error: "Failed to upload company logo" });
   }
 };
@@ -2871,6 +3732,43 @@ async function updateApplication$1(req, res) {
         cv: true
       }
     });
+    const statusChanged = body.status && body.status !== application.status;
+    const feedbackUpdated = body.feedback !== void 0 && body.feedback !== null;
+    if (statusChanged || feedbackUpdated) {
+      try {
+        console.log("[NOTIFICATION] Sending status update notification to candidate:", updated.user.email);
+        console.log("[NOTIFICATION] Status changed:", statusChanged, "Feedback updated:", feedbackUpdated);
+        const emailResult = await sendApplicationStatusUpdateEmail(
+          updated.user.email,
+          updated.user.name,
+          updated.job.title,
+          updated.job.company.name,
+          body.status || application.status,
+          body.feedback
+        );
+        let messageContent = "";
+        if (statusChanged && feedbackUpdated) {
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updated.job.title} tại ${updated.job.company.name} thành: ${body.status}. Phản hồi: ${body.feedback}`;
+        } else if (statusChanged) {
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updated.job.title} tại ${updated.job.company.name} thành: ${body.status}`;
+        } else if (feedbackUpdated) {
+          messageContent = `Nhà tuyển dụng đã gửi phản hồi cho hồ sơ ứng tuyển vị trí ${updated.job.title} tại ${updated.job.company.name}: ${body.feedback}`;
+        }
+        console.log("[NOTIFICATION] Creating system message with content:", messageContent);
+        const message = await prisma$1.message.create({
+          data: {
+            content: messageContent,
+            userId: updated.userId
+          }
+        });
+        console.log("[NOTIFICATION] Message created successfully:", message.id);
+        console.log("[NOTIFICATION] Email and message sent successfully");
+      } catch (emailError) {
+        console.error("[ERROR] Failed to send notification email:", emailError);
+      }
+    } else {
+      console.log("[NOTIFICATION] No notification sent - no changes to status or feedback");
+    }
     res.json({
       message: "Application updated successfully",
       application: updated
@@ -2965,6 +3863,251 @@ async function sendDirectMessage(req, res) {
     res.status(500).json({ error: "Failed to send message" });
   }
 }
+async function getVerifyEmail(req, res) {
+  try {
+    const { code, email } = req.query;
+    if (!code || typeof code !== "string" || !email || typeof email !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Mã xác nhận và email là bắt buộc"
+      });
+    }
+    console.log("🔍 [DEBUG] Raw email from query:", email);
+    console.log("🔍 [DEBUG] Code from query:", code);
+    const decodedEmail = decodeURIComponent(email);
+    console.log("🔍 [DEBUG] Decoded email:", decodedEmail);
+    const result = await verifyEmailCode(decodedEmail, code);
+    if (result.success) {
+      res.status(200).send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Xác nhận email thành công</title>
+          <meta charset="UTF-8">
+          <style>
+            body { font-family: Arial, sans-serif; text-align: center; padding: 50px; background: #f0f9ff; }
+            .container { max-width: 500px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+            .success { color: #10b981; font-size: 48px; margin-bottom: 20px; }
+            h1 { color: #0f172a; margin-bottom: 15px; }
+            p { color: #64748b; margin-bottom: 25px; }
+            .btn { background: #3b82f6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="success">✓</div>
+            <h1>Xác nhận email thành công!</h1>
+            <p>Email của bạn đã được xác nhận. Bây giờ bạn có thể đăng nhập vào hệ thống.</p>
+            <a href="/auth" class="btn">Đăng nhập ngay</a>
+          </div>
+        </body>
+        </html>
+      `);
+    } else {
+      res.status(400).send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Xác nhận email thất bại</title>
+          <meta charset="UTF-8">
+          <style>
+            body { font-family: Arial, sans-serif; text-align: center; padding: 50px; background: #fef2f2; }
+            .container { max-width: 500px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+            .error { color: #ef4444; font-size: 48px; margin-bottom: 20px; }
+            h1 { color: #0f172a; margin-bottom: 15px; }
+            p { color: #64748b; margin-bottom: 25px; }
+            .btn { background: #3b82f6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; margin: 5px; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="error">✗</div>
+            <h1>Xác nhận email thất bại</h1>
+            <p>${result.message}</p>
+            <a href="/auth" class="btn">Quay lại đăng nhập</a>
+            <a href="/" class="btn" style="background: #6b7280;">Về trang chủ</a>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+  } catch (error) {
+    console.error("Error in verify email:", error);
+    res.status(500).json({
+      success: false,
+      message: "Lỗi xác nhận email"
+    });
+  }
+}
+async function postVerifyEmail(req, res) {
+  try {
+    const { code, email } = req.body;
+    if (!code || !email) {
+      return res.status(400).json({
+        success: false,
+        message: "Mã xác nhận và email là bắt buộc"
+      });
+    }
+    const decodedEmail = typeof email === "string" ? decodeURIComponent(email) : email;
+    const result = await verifyEmailCode(decodedEmail, code);
+    res.status(result.success ? 200 : 400).json(result);
+  } catch (error) {
+    console.error("Error in verify email:", error);
+    res.status(500).json({
+      success: false,
+      message: "Lỗi xác nhận email"
+    });
+  }
+}
+async function postResendVerification(req, res) {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email là bắt buộc"
+      });
+    }
+    const decodedEmail = typeof email === "string" ? decodeURIComponent(email) : email;
+    const { PrismaClient: PrismaClient2 } = await import("@prisma/client");
+    const prisma2 = new PrismaClient2();
+    const user = await prisma2.user.findUnique({
+      where: { email: decodedEmail }
+    });
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Người dùng không tồn tại"
+      });
+    }
+    if (user.isVerified) {
+      return res.status(400).json({
+        success: false,
+        message: "Email đã được xác nhận trước đó"
+      });
+    }
+    const { generateVerificationCode: generateVerificationCode2, sendVerificationEmail: sendVerificationEmail2 } = await Promise.resolve().then(() => emailService);
+    const verificationCode = generateVerificationCode2();
+    const verificationCodeExpires = new Date(Date.now() + 24 * 60 * 60 * 1e3);
+    await prisma2.user.update({
+      where: { email: decodedEmail },
+      data: {
+        verificationCode,
+        verificationCodeExpires
+      }
+    });
+    const emailResult = await sendVerificationEmail2(decodedEmail, user.name, verificationCode);
+    if (emailResult.success) {
+      res.status(200).json({
+        success: true,
+        message: "Email xác nhận đã được gửi lại"
+      });
+    } else {
+      res.status(500).json({
+        success: false,
+        message: "Gửi email xác nhận thất bại"
+      });
+    }
+  } catch (error) {
+    console.error("Error in resend verification:", error);
+    res.status(500).json({
+      success: false,
+      message: "Lỗi gửi lại email xác nhận"
+    });
+  }
+}
+const upload$2 = multer({
+  storage: mediaStorage$1,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  // 5MB limit
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only image files are allowed"));
+    }
+  }
+});
+const uploadJobImageMiddleware = upload$2;
+const uploadJobImage = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = req.user;
+    console.log(`[DEBUG] Upload job image request for job ID: ${id}`);
+    console.log(`[DEBUG] User ID: ${user.userId}, Role: ${user.role}`);
+    if (!req.file) {
+      console.log(`[ERROR] No file uploaded for job ID: ${id}`);
+      return res.status(400).json({ error: "No file uploaded" });
+    }
+    const job = await prisma$8.job.findUnique({
+      where: { id },
+      include: { company: true }
+    });
+    if (!job) {
+      console.log(`[ERROR] Job not found for ID: ${id}`);
+      return res.status(404).json({ error: "Job not found" });
+    }
+    if (user.role !== "ADMIN") {
+      const userWithCompanies = await prisma$8.user.findUnique({
+        where: { id: user.userId },
+        include: { userCompanies: true }
+      });
+      const hasCompanyAccess = userWithCompanies?.userCompanies?.some((uc) => uc.companyId === job.companyId);
+      if (!hasCompanyAccess) {
+        console.log(`[ERROR] User ${user.userId} not authorized to update job ${id}`);
+        return res.status(403).json({ error: "Not authorized to update this job" });
+      }
+    }
+    const fileUrl = req.file.path || req.file.secure_url;
+    console.log(`[DEBUG] Generated Cloudinary URL: ${fileUrl}`);
+    if (!fileUrl) {
+      console.log(`[ERROR] No URL returned from Cloudinary for job ID: ${id}`);
+      return res.status(500).json({ error: "Failed to upload job image - no URL returned" });
+    }
+    const updatedJob = await prisma$8.job.update({
+      where: { id },
+      data: {
+        imageUrl: fileUrl
+      }
+    });
+    console.log(`[SUCCESS] Job image uploaded successfully for job ${id}`);
+    return res.json({
+      message: "Job image uploaded successfully",
+      job: updatedJob,
+      fileUrl
+    });
+  } catch (error) {
+    console.error("[ERROR] Error uploading job image:", error);
+    return res.status(500).json({ error: "Failed to upload job image" });
+  }
+};
+const uploadJobImageForNewJob = async (req, res) => {
+  try {
+    const user = req.user;
+    console.log(`[DEBUG] Upload job image request for new job by user: ${user.userId}`);
+    if (!req.file) {
+      console.log(`[ERROR] No file uploaded for new job`);
+      return res.status(400).json({ error: "No file uploaded" });
+    }
+    const fileUrl = req.file.path;
+    console.log(`[DEBUG] Generated Cloudinary URL: ${fileUrl}`);
+    return res.json({
+      message: "Job image uploaded successfully, use this URL when creating the job",
+      imageUrl: fileUrl
+    });
+  } catch (error) {
+    console.error("[ERROR] Error uploading job image for new job:", error);
+    return res.status(500).json({ error: "Failed to upload job image" });
+  }
+};
+const uploadJobImageRoute = [
+  uploadJobImageMiddleware.single("image"),
+  uploadJobImage
+];
+const uploadJobImageForNewJobRoute = [
+  uploadJobImageMiddleware.single("image"),
+  uploadJobImageForNewJob
+];
 const router$5 = Router();
 const storage$1 = multer.memoryStorage();
 const upload$1 = multer({
@@ -3052,22 +4195,22 @@ const getDashboardStats = async (req, res) => {
       activeJobs,
       pendingApplications
     ] = await Promise.all([
-      prisma$7.user.count(),
-      prisma$7.job.count(),
-      prisma$7.company.count(),
-      prisma$7.application.count(),
-      prisma$7.user.findMany({
+      prisma$8.user.count(),
+      prisma$8.job.count(),
+      prisma$8.company.count(),
+      prisma$8.application.count(),
+      prisma$8.user.findMany({
         take: 5,
         orderBy: { createdAt: "desc" },
         select: { id: true, name: true, email: true, role: true, createdAt: true }
       }),
-      prisma$7.job.findMany({
+      prisma$8.job.findMany({
         take: 5,
         orderBy: { createdAt: "desc" },
         include: { company: true }
       }),
-      prisma$7.job.count({ where: { isActive: true } }),
-      prisma$7.application.count({ where: { status: "PENDING" } })
+      prisma$8.job.count({ where: { isActive: true } }),
+      prisma$8.application.count({ where: { status: "PENDING" } })
     ]);
     res.json({
       success: true,
@@ -3104,7 +4247,7 @@ const getAllUsers = async (req, res) => {
       where.role = role;
     }
     const [users, total] = await Promise.all([
-      prisma$7.user.findMany({
+      prisma$8.user.findMany({
         where,
         skip,
         take: Number(limit),
@@ -3119,7 +4262,7 @@ const getAllUsers = async (req, res) => {
           }
         }
       }),
-      prisma$7.user.count({ where })
+      prisma$8.user.count({ where })
     ]);
     res.json({
       success: true,
@@ -3140,7 +4283,7 @@ const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
     const { name, email, role, phone, address, bio, isActive } = req.body;
-    const user = await prisma$7.user.update({
+    const user = await prisma$8.user.update({
       where: { id },
       data: {
         name,
@@ -3172,11 +4315,11 @@ const updateUser = async (req, res) => {
 const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
-    const user = await prisma$7.user.findUnique({ where: { id } });
+    const user = await prisma$8.user.findUnique({ where: { id } });
     if (user?.role === "ADMIN") {
       return res.status(403).json({ error: "Cannot delete admin user" });
     }
-    await prisma$7.user.delete({ where: { id } });
+    await prisma$8.user.delete({ where: { id } });
     res.json({ success: true, message: "User deleted successfully" });
   } catch (error) {
     console.error("Delete user error:", error);
@@ -3198,7 +4341,7 @@ const getAllJobs = async (req, res) => {
       where.isActive = status === "active";
     }
     const [jobs, total] = await Promise.all([
-      prisma$7.job.findMany({
+      prisma$8.job.findMany({
         where,
         skip,
         take: Number(limit),
@@ -3214,7 +4357,7 @@ const getAllJobs = async (req, res) => {
           }
         }
       }),
-      prisma$7.job.count({ where })
+      prisma$8.job.count({ where })
     ]);
     res.json({
       success: true,
@@ -3235,7 +4378,7 @@ const updateJob = async (req, res) => {
   try {
     const { id } = req.params;
     const { title, description, location, type, experienceLevel, salaryMin, salaryMax, isActive } = req.body;
-    const job = await prisma$7.job.update({
+    const job = await prisma$8.job.update({
       where: { id },
       data: {
         title,
@@ -3262,7 +4405,7 @@ const updateJob = async (req, res) => {
 const deleteJob = async (req, res) => {
   try {
     const { id } = req.params;
-    await prisma$7.job.delete({ where: { id } });
+    await prisma$8.job.delete({ where: { id } });
     res.json({ success: true, message: "Job deleted successfully" });
   } catch (error) {
     console.error("Delete job error:", error);
@@ -3278,7 +4421,7 @@ const getAllCompanies = async (req, res) => {
       where.name = { contains: search };
     }
     const [companies, total] = await Promise.all([
-      prisma$7.company.findMany({
+      prisma$8.company.findMany({
         where,
         skip,
         take: Number(limit),
@@ -3293,7 +4436,7 @@ const getAllCompanies = async (req, res) => {
           }
         }
       }),
-      prisma$7.company.count({ where })
+      prisma$8.company.count({ where })
     ]);
     res.json({
       success: true,
@@ -3314,7 +4457,7 @@ const updateCompany = async (req, res) => {
   try {
     const { id } = req.params;
     const { name, website, description, size, founded, location, industryId } = req.body;
-    const company = await prisma$7.company.update({
+    const company = await prisma$8.company.update({
       where: { id },
       data: {
         name,
@@ -3380,7 +4523,7 @@ const getAllApplications = async (req, res) => {
       where.jobId = jobId;
     }
     const [applications, total] = await Promise.all([
-      prisma$7.application.findMany({
+      prisma$8.application.findMany({
         where,
         skip,
         take: Number(limit),
@@ -3397,7 +4540,7 @@ const getAllApplications = async (req, res) => {
           }
         }
       }),
-      prisma$7.application.count({ where })
+      prisma$8.application.count({ where })
     ]);
     res.json({
       success: true,
@@ -3418,7 +4561,13 @@ const updateApplication = async (req, res) => {
   try {
     const { id } = req.params;
     const { status, feedback, interviewDate } = req.body;
-    const application = await prisma$7.application.update({
+    const application = await prisma$8.application.findUnique({
+      where: { id }
+    });
+    if (!application) {
+      return res.status(404).json({ error: "Application not found" });
+    }
+    const updated = await prisma$8.application.update({
       where: { id },
       data: {
         status,
@@ -3434,7 +4583,39 @@ const updateApplication = async (req, res) => {
         }
       }
     });
-    res.json({ success: true, application });
+    const statusChanged = status && status !== application.status;
+    const feedbackUpdated = feedback !== void 0 && feedback !== null;
+    if (statusChanged || feedbackUpdated) {
+      try {
+        console.log("[NOTIFICATION] Admin sending status update notification to candidate:", updated.user.email);
+        await sendApplicationStatusUpdateEmail(
+          updated.user.email,
+          updated.user.name,
+          updated.job.title,
+          updated.job.company.name,
+          status || application.status,
+          feedback
+        );
+        let messageContent = "";
+        if (statusChanged && feedbackUpdated) {
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updated.job.title} tại ${updated.job.company.name} thành: ${status}. Phản hồi: ${feedback}`;
+        } else if (statusChanged) {
+          messageContent = `Nhà tuyển dụng đã cập nhật trạng thái hồ sơ ứng tuyển của bạn cho vị trí ${updated.job.title} tại ${updated.job.company.name} thành: ${status}`;
+        } else if (feedbackUpdated) {
+          messageContent = `Nhà tuyển dụng đã gửi phản hồi cho hồ sơ ứng tuyển vị trí ${updated.job.title} tại ${updated.job.company.name}: ${feedback}`;
+        }
+        await prisma$8.message.create({
+          data: {
+            content: messageContent,
+            userId: updated.userId
+          }
+        });
+        console.log("[NOTIFICATION] Admin notification sent successfully");
+      } catch (emailError) {
+        console.error("[ERROR] Admin failed to send notification email:", emailError);
+      }
+    }
+    res.json({ success: true, application: updated });
   } catch (error) {
     console.error("Update application error:", error);
     res.status(500).json({ error: "Failed to update application" });
@@ -3449,7 +4630,7 @@ const requireAdminAuth = async (req, res, next) => {
     const token = authHeader.substring(7);
     const secret = process.env.JWT_SECRET || "your-secret-key";
     const decoded = jwt.verify(token, secret);
-    const admin = await prisma$7.user.findUnique({
+    const admin = await prisma$8.user.findUnique({
       where: {
         id: decoded.userId,
         role: "ADMIN"
@@ -3471,7 +4652,7 @@ const adminLogin = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({ error: "Email and password required" });
     }
-    const admin = await prisma$7.user.findUnique({
+    const admin = await prisma$8.user.findUnique({
       where: {
         email,
         role: "ADMIN"
@@ -3514,7 +4695,7 @@ const adminLogout = async (req, res) => {
 };
 const getAdminProfile = async (req, res) => {
   try {
-    const admin = await prisma$7.user.findUnique({
+    const admin = await prisma$8.user.findUnique({
       where: { id: req.admin.id },
       select: {
         id: true,
@@ -3551,7 +4732,7 @@ const getAllBlogs = async (req, res) => {
       ];
     }
     const [blogs, total] = await Promise.all([
-      prisma$7.blog.findMany({
+      prisma$8.blog.findMany({
         where,
         skip,
         take: limitNum,
@@ -3566,7 +4747,7 @@ const getAllBlogs = async (req, res) => {
           }
         }
       }),
-      prisma$7.blog.count({ where })
+      prisma$8.blog.count({ where })
     ]);
     res.json({
       success: true,
@@ -3586,7 +4767,7 @@ const getAllBlogs = async (req, res) => {
 const getBlogBySlug = async (req, res) => {
   try {
     const { slug } = req.params;
-    const blog = await prisma$7.blog.findUnique({
+    const blog = await prisma$8.blog.findUnique({
       where: { slug },
       include: {
         author: {
@@ -3628,7 +4809,7 @@ const getAdminBlogs = async (req, res) => {
       ];
     }
     const [blogs, total] = await Promise.all([
-      prisma$7.blog.findMany({
+      prisma$8.blog.findMany({
         where,
         skip,
         take: limitNum,
@@ -3642,7 +4823,7 @@ const getAdminBlogs = async (req, res) => {
           }
         }
       }),
-      prisma$7.blog.count({ where })
+      prisma$8.blog.count({ where })
     ]);
     res.json({
       success: true,
@@ -3662,7 +4843,7 @@ const getAdminBlogs = async (req, res) => {
 const getAdminBlogById = async (req, res) => {
   try {
     const { id } = req.params;
-    const blog = await prisma$7.blog.findUnique({
+    const blog = await prisma$8.blog.findUnique({
       where: { id },
       include: {
         author: {
@@ -3687,7 +4868,7 @@ const createBlog = async (req, res) => {
     const { title, content, excerpt, category, status, slug, imageUrl } = req.body;
     const adminId = req.admin.id;
     const blogSlug = slug || title.toLowerCase().replace(/[^a-zA-Z0-9]+/g, "-");
-    const blog = await prisma$7.blog.create({
+    const blog = await prisma$8.blog.create({
       data: {
         title,
         slug: blogSlug,
@@ -3711,7 +4892,7 @@ const updateBlog = async (req, res) => {
     const { id } = req.params;
     const { title, content, excerpt, category, status, slug, imageUrl } = req.body;
     const blogSlug = slug || title.toLowerCase().replace(/[^a-zA-Z0-9]+/g, "-");
-    const blog = await prisma$7.blog.update({
+    const blog = await prisma$8.blog.update({
       where: { id },
       data: {
         title,
@@ -3733,7 +4914,7 @@ const updateBlog = async (req, res) => {
 const deleteBlog = async (req, res) => {
   try {
     const { id } = req.params;
-    await prisma$7.blog.delete({ where: { id } });
+    await prisma$8.blog.delete({ where: { id } });
     res.json({ success: true, message: "Blog deleted successfully" });
   } catch (error) {
     console.error("Delete blog error:", error);
@@ -3770,13 +4951,85 @@ router$4.post("/login", adminLogin);
 router$4.post("/logout", requireAdminAuth, adminLogout);
 router$4.get("/profile", requireAdminAuth, getAdminProfile);
 router$4.use(requireAdminAuth);
+router$4.get("/chat/messages", async (req, res) => {
+  try {
+    const { prisma: prisma2 } = req.app.locals;
+    const messages = await prisma2.message.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            avatarUrl: true
+          }
+        }
+      }
+    });
+    res.json({
+      success: true,
+      messages
+    });
+  } catch (error) {
+    console.error("Get chat messages error:", error);
+    res.status(500).json({ error: "Failed to fetch chat messages" });
+  }
+});
+router$4.delete("/chat/messages/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { prisma: prisma2 } = req.app.locals;
+    await prisma2.message.delete({ where: { id } });
+    res.json({ success: true, message: "Message deleted successfully" });
+  } catch (error) {
+    console.error("Delete message error:", error);
+    res.status(500).json({ error: "Failed to delete message" });
+  }
+});
+router$4.patch("/chat/messages/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { content } = req.body;
+    const { prisma: prisma2 } = req.app.locals;
+    if (!content || content.trim().length === 0) {
+      return res.status(400).json({ error: "Message content is required" });
+    }
+    if (content.length > 500) {
+      return res.status(400).json({ error: "Message too long (max 500 characters)" });
+    }
+    const message = await prisma2.message.update({
+      where: { id },
+      data: { content: content.trim() },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            avatarUrl: true
+          }
+        }
+      }
+    });
+    res.json({
+      success: true,
+      message
+    });
+  } catch (error) {
+    console.error("Edit message error:", error);
+    res.status(500).json({ error: "Failed to edit message" });
+  }
+});
 router$4.get("/dashboard/stats", getDashboardStats);
 router$4.get("/dashboard", getDashboardStats);
 router$4.get("/users", getAllUsers);
 router$4.get("/users/:id", async (req, res) => {
   try {
     const { id } = req.params;
-    const user = await prisma$7.user.findUnique({
+    const user = await prisma$8.user.findUnique({
       where: { id },
       include: {
         userCompanies: { include: { company: true } },
@@ -3805,7 +5058,7 @@ router$4.post("/users", async (req, res) => {
     const { name, email, role, phone, address, bio } = req.body;
     const defaultPassword = "Password123!";
     const hashedPassword = await bcrypt.hash(defaultPassword, 10);
-    const user = await prisma$7.user.create({
+    const user = await prisma$8.user.create({
       data: {
         name,
         email,
@@ -3859,7 +5112,7 @@ router$4.delete("/jobs/:id", deleteJob);
 router$4.post("/jobs", async (req, res) => {
   try {
     const { title, description, location, type, experienceLevel, salaryMin, salaryMax, companyId, isActive } = req.body;
-    const job = await prisma$7.job.create({
+    const job = await prisma$8.job.create({
       data: {
         title,
         description,
@@ -3872,7 +5125,7 @@ router$4.post("/jobs", async (req, res) => {
         isActive: isActive !== void 0 ? Boolean(isActive) : true
       }
     });
-    const fullJob = await prisma$7.job.findUnique({
+    const fullJob = await prisma$8.job.findUnique({
       where: { id: job.id },
       include: {
         company: true,
@@ -3936,7 +5189,7 @@ router$4.get("/companies/:id", async (req, res) => {
 router$4.post("/companies", async (req, res) => {
   try {
     const { name, description, website, industryId, logoUrl } = req.body;
-    const company = await prisma$7.company.create({
+    const company = await prisma$8.company.create({
       data: {
         name,
         description,
@@ -3945,7 +5198,7 @@ router$4.post("/companies", async (req, res) => {
         logoUrl: logoUrl || null
       }
     });
-    const fullCompany = await prisma$7.company.findUnique({
+    const fullCompany = await prisma$8.company.findUnique({
       where: { id: company.id },
       include: {
         industry: true
@@ -3966,8 +5219,7 @@ router$4.put("/companies/:id", updateCompany);
 router$4.delete("/companies/:id", async (req, res) => {
   try {
     const { id } = req.params;
-    const { prisma: prisma2 } = req.app.locals;
-    const company = await prisma2.company.findUnique({
+    const company = await prisma$8.company.findUnique({
       where: { id },
       include: {
         _count: {
@@ -3983,7 +5235,38 @@ router$4.delete("/companies/:id", async (req, res) => {
         error: "Cannot delete company with active jobs"
       });
     }
-    await prisma2.company.delete({ where: { id } });
+    if (company && company.logoUrl && company.logoUrl.includes("cloudinary.com")) {
+      try {
+        const { cloudinary: cloudinary$1 } = await Promise.resolve().then(() => cloudinary);
+        const url = new URL(company.logoUrl);
+        const pathParts = url.pathname.split("/");
+        const uploadIndex = pathParts.indexOf("upload");
+        if (uploadIndex !== -1 && uploadIndex + 1 < pathParts.length) {
+          let publicId = pathParts[uploadIndex + 1];
+          if (publicId && publicId.startsWith("v") && !isNaN(Number(publicId.substring(1)))) {
+            if (uploadIndex + 2 < pathParts.length) {
+              publicId = pathParts[uploadIndex + 2];
+            }
+          }
+          if (publicId) {
+            const cleanPublicId = publicId.split(".")[0];
+            await new Promise((resolve, reject) => {
+              cloudinary$1.uploader.destroy(cleanPublicId, (result, error) => {
+                if (error) {
+                  console.error("Error deleting company logo from Cloudinary:", error);
+                } else {
+                  console.log("Successfully deleted company logo from Cloudinary:", result);
+                }
+                resolve(result);
+              });
+            });
+          }
+        }
+      } catch (cloudinaryError) {
+        console.error("Unexpected error during Cloudinary logo deletion:", cloudinaryError);
+      }
+    }
+    await prisma$8.company.delete({ where: { id } });
     res.json({ success: true, message: "Company deleted successfully" });
   } catch (error) {
     console.error("Delete company error:", error);
@@ -4194,6 +5477,7 @@ router$3.get(
     scope: ["profile", "email"],
     session: false,
     state: "CANDIDATE"
+    // This will be sent to Google and returned in callback
   })
 );
 router$3.get(
@@ -4214,14 +5498,21 @@ router$3.get(
 );
 router$3.get(
   "/google/callback",
-  passport.authenticate("google", {
-    session: false,
-    failureRedirect: "/auth?error=google_auth_failed"
-  }),
+  (req, res, next) => {
+    console.log("=== Google Callback Route ===");
+    console.log("Query params:", req.query);
+    console.log("State param:", req.query.state);
+    passport.authenticate("google", {
+      session: false,
+      failureRedirect: `${CLIENT_URL}/auth?error=google_auth_failed`
+    })(req, res, next);
+  },
   (req, res) => {
     try {
       const user = req.user;
+      console.log("Authenticated user:", user);
       if (!user) {
+        console.error("No user found after authentication");
         return res.redirect(`${CLIENT_URL}/auth?error=no_user`);
       }
       const token = jwt.sign(
@@ -4233,6 +5524,7 @@ router$3.get(
         JWT_SECRET,
         { expiresIn: "7d" }
       );
+      console.log("Token generated successfully, redirecting to callback page");
       res.redirect(`${CLIENT_URL}/auth/callback?token=${token}`);
     } catch (error) {
       console.error("Google OAuth callback error:", error);
@@ -4402,7 +5694,12 @@ const getRecentMessages = async (req, res) => {
   try {
     const { limit = "50" } = req.query;
     const limitNum = parseInt(limit);
-    const messages = await prisma$7.message.findMany({
+    const userId = req.user.userId;
+    const messages = await prisma$8.message.findMany({
+      where: {
+        userId
+        // Only return messages for this user
+      },
       take: limitNum,
       orderBy: { createdAt: "desc" },
       include: {
@@ -4410,7 +5707,9 @@ const getRecentMessages = async (req, res) => {
           select: {
             id: true,
             name: true,
-            avatarUrl: true
+            avatarUrl: true,
+            role: true
+            // Add role to user data
           }
         }
       }
@@ -4435,7 +5734,7 @@ const createMessage = async (req, res) => {
     if (content.length > 500) {
       return res.status(400).json({ error: "Message too long (max 500 characters)" });
     }
-    const message = await prisma$7.message.create({
+    const message = await prisma$8.message.create({
       data: {
         content: content.trim(),
         userId
@@ -4445,7 +5744,9 @@ const createMessage = async (req, res) => {
           select: {
             id: true,
             name: true,
-            avatarUrl: true
+            avatarUrl: true,
+            role: true
+            // Add role to user data
           }
         }
       }
@@ -4460,7 +5761,7 @@ const createMessage = async (req, res) => {
   }
 };
 const router = Router();
-router.get("/messages", getRecentMessages);
+router.get("/messages", requireAuth, getRecentMessages);
 router.post("/messages", requireAuth, createMessage);
 function createServer() {
   const app2 = express();
@@ -4503,7 +5804,7 @@ function createServer() {
   app2.post("/api/courses", requireAuth, createCourse);
   app2.put("/api/courses/:id", requireAuth, updateCourse);
   app2.delete("/api/courses/:id", requireAuth, deleteCourse);
-  app2.get("/api/jobs", getJobs);
+  app2.get("/api/jobs", optionalAuth, getJobs);
   app2.get("/api/jobs/:id", getJobById);
   app2.post("/api/jobs", requireAuth, requireRole([Role.EMPLOYER, Role.ADMIN]), createJob);
   app2.put("/api/jobs/:id", requireAuth, updateJob$1);
@@ -4513,18 +5814,26 @@ function createServer() {
   app2.get("/api/companies/:id", getCompanyById);
   app2.post("/api/companies", requireAuth, requireRole([Role.EMPLOYER, Role.ADMIN]), createCompany);
   app2.put("/api/companies/:id", requireAuth, updateCompany$1);
+  app2.delete("/api/companies/:id", requireAuth, deleteCompany);
   app2.post("/api/companies/:id/logo", requireAuth, uploadLogoMiddleware.single("logo"), uploadCompanyLogo);
+  app2.delete("/api/companies/:id/logo", requireAuth, deleteCompanyLogo);
+  app2.post("/api/companies/upload-logo-temp", requireAuth, uploadLogoMiddleware.single("image"), uploadLogoTemp);
   app2.use("/api/admin", router$4);
   app2.get("/api/admin/health", requireAuth, requireRole([Role.ADMIN]), (_req, res) => res.json({ ok: true }));
   app2.use("/api/blogs", router$1);
   app2.use("/api/contact", router$2);
   app2.use("/api/chat", router);
+  app2.get("/api/verify-email", getVerifyEmail);
+  app2.post("/api/verify-email", postVerifyEmail);
+  app2.post("/api/resend-verification", postResendVerification);
+  app2.post("/api/jobs/:id/image", requireAuth, ...uploadJobImageRoute);
+  app2.post("/api/jobs/temp-image", requireAuth, ...uploadJobImageForNewJobRoute);
   return app2;
 }
 const app = createServer();
 const port = process.env.PORT || 8080;
-const __dirname = import.meta.dirname;
-const distPath = path__default.join(__dirname, "../spa");
+const __dirname$1 = import.meta.dirname;
+const distPath = path__default.join(__dirname$1, "../spa");
 app.use(express.static(distPath));
 app.use((req, res, next) => {
   if (req.path.startsWith("/api/") || req.path.startsWith("/health")) {

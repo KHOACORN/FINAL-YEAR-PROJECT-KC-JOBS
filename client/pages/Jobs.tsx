@@ -29,7 +29,8 @@ import {
   BookmarkPlus,
   Share2,
   Search,
-  Loader2
+  Loader2,
+  CheckCircle2
 } from "lucide-react";
 import { motion } from "framer-motion";
 import {
@@ -129,6 +130,12 @@ export default function Jobs() {
     jobType: "all",
   });
   
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalJobs, setTotalJobs] = useState(0);
+  const jobsPerPage = 20; // Show 20 jobs per page
+  
   // Add state for saved jobs
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
 
@@ -223,6 +230,10 @@ export default function Jobs() {
           const apiType = filters.jobType.toUpperCase().replace('-', '_');
           params.append('type', apiType);
         }
+        
+        // Add pagination params
+        params.append('page', currentPage.toString());
+        params.append('limit', jobsPerPage.toString());
 
         const response = await fetch(`/api/jobs?${params}`);
         
@@ -235,6 +246,12 @@ export default function Jobs() {
         // API returns { jobs: [...], pagination: {...} }
         const formattedJobs = data.jobs.map(formatJob);
         setJobs(formattedJobs);
+        
+        // Update pagination info
+        if (data.pagination) {
+          setTotalPages(data.pagination.totalPages);
+          setTotalJobs(data.pagination.total);
+        }
       } catch (err) {
         console.error('Error fetching jobs:', err);
         setError('Không thể tải danh sách công việc. Vui lòng thử lại sau.');
@@ -244,7 +261,7 @@ export default function Jobs() {
     };
 
     fetchJobs();
-  }, [filters]);
+  }, [filters, currentPage]);
 
   // Load saved jobs on mount
   useEffect(() => {
@@ -462,6 +479,16 @@ export default function Jobs() {
           </div>
         )}
 
+        {/* Job count info */}
+        {!loading && !error && totalJobs > 0 && (
+          <div className="mb-4 text-sm text-muted-foreground">
+            Tìm thấy <span className="font-semibold text-foreground">{totalJobs}</span> công việc
+            {totalPages > 1 && (
+              <span className="ml-2">• Trang <span className="font-semibold text-foreground">{currentPage}</span>/{totalPages}</span>
+            )}
+          </div>
+        )}
+
         {/* Error State */}
         {error && (
           <div className="text-center py-12">
@@ -519,14 +546,30 @@ export default function Jobs() {
                           <span className="truncate">{job.salary}</span>
                         </div>
                       </div>
-                      <p className="text-sm line-clamp-2">{job.description}</p>
-                      <div className="flex flex-wrap gap-1.5 mt-3">
-                        {job.skills.map((skill, i) => (
-                          <Badge key={i} variant="secondary" className="bg-secondary/30 hover:bg-secondary/50 transition-colors text-xs">
-                            {skill}
-                          </Badge>
-                        ))}
-                      </div>
+                      
+                      {/* Job Description */}
+                      <p className="text-sm line-clamp-2 mb-3 text-slate-700 dark:text-slate-300">
+                        {job.description}
+                      </p>
+                      
+                      {/* Required Skills */}
+                      {job.skills && job.skills.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-primary" />
+                            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                              Kỹ năng yêu cầu:
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {job.skills.map((skill, i) => (
+                              <Badge key={i} variant="secondary" className="bg-secondary/30 hover:bg-secondary/50 transition-colors text-xs">
+                                {skill}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </CardContent>
                     <CardFooter className="flex justify-between pt-2">
                       <Button variant="outline" size="sm" asChild className="hover:bg-primary hover:text-primary-foreground transition-colors text-sm">
@@ -587,6 +630,56 @@ export default function Jobs() {
                 </Button>
               </div>
             )}
+          </div>
+        )}
+        
+        {/* Pagination Controls */}
+        {!loading && !error && totalPages > 1 && (
+          <div className="mt-8 flex justify-center items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+              disabled={currentPage === 1}
+            >
+              ← Trước
+            </Button>
+            
+            <div className="flex items-center gap-1">
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                let pageNum;
+                if (totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (currentPage <= 3) {
+                  pageNum = i + 1;
+                } else if (currentPage >= totalPages - 2) {
+                  pageNum = totalPages - 4 + i;
+                } else {
+                  pageNum = currentPage - 2 + i;
+                }
+                
+                return (
+                  <Button
+                    key={pageNum}
+                    variant={currentPage === pageNum ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setCurrentPage(pageNum)}
+                    className="w-10"
+                  >
+                    {pageNum}
+                  </Button>
+                );
+              })}
+            </div>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+              disabled={currentPage === totalPages}
+            >
+              Sau →
+            </Button>
           </div>
         )}
       </div>

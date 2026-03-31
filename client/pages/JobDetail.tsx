@@ -143,7 +143,15 @@ export default function JobDetail() {
         console.log('[DEBUG] Fetching job detail for ID:', id);
         const response = await jobsApi.getById(id);
         console.log('[DEBUG] Job detail response:', response);
+        console.log('[DEBUG] Job skills:', response.skills);
         setJob(response);
+        
+        // Log skills for debugging
+        if (response.skills && response.skills.length > 0) {
+          console.log('[DEBUG] ✅ Job has', response.skills.length, 'skills:', response.skills.map(s => s.name));
+        } else {
+          console.warn('[DEBUG] ⚠️ Job has NO skills or skills array is empty');
+        }
         
         // Priority 1: Load job image from API response
         if (response.imageUrl) {
@@ -481,42 +489,37 @@ export default function JobDetail() {
 
           <Separator />
 
+          {/* Job Description */}
+          <div>
+            <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+              <FileText className="h-5 w-5 text-primary" />
+              {t('job_detail.job_description')}
+            </h3>
+            <div className="prose prose-sm dark:prose-invert max-w-none bg-muted/50 rounded-lg p-4 border border-slate-200/50 dark:border-slate-700">
+              <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">
+                {job.description}
+              </p>
+            </div>
+          </div>
+
+          <Separator />
+
           {/* Skills */}
           {job.skills && job.skills.length > 0 && (
             <div>
               <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5" />
+                <CheckCircle2 className="h-5 w-5 text-primary" />
                 {t('job_detail.required_skills')}
               </h3>
               <div className="flex flex-wrap gap-2">
                 {job.skills.map((skill) => (
-                  <Badge key={skill.id} variant="secondary">
+                  <Badge key={skill.id} variant="secondary" className="text-sm">
                     {skill.name}
                   </Badge>
                 ))}
               </div>
             </div>
           )}
-
-          {/* Industry */}
-          {job.industry && (
-            <div>
-              <h3 className="text-lg font-semibold mb-3">{t('job_detail.industry')}</h3>
-              <Badge variant="outline">{job.industry.name}</Badge>
-            </div>
-          )}
-
-          <Separator />
-
-          {/* Description */}
-          <div>
-            <h3 className="text-lg font-semibold mb-3">{t('job_detail.job_description')}</h3>
-            <div className="prose prose-sm dark:prose-invert max-w-none">
-              <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">
-                {job.description}
-              </p>
-            </div>
-          </div>
 
           <Separator />
 

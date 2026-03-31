@@ -157,7 +157,12 @@ export interface DashboardStats {
     totalCompanies: number;
     totalApplications: number;
     activeJobs: number;
+    inactiveJobs?: number;
     pendingApplications: number;
+    approvedApplications?: number;
+    rejectedApplications?: number;
+    newUsersToday?: number;
+    newUsersThisWeek?: number;
   };
   recent: {
     users: Array<{

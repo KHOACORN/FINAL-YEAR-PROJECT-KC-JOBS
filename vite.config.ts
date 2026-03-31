@@ -5,6 +5,17 @@ import path from "path";
 export default defineConfig(({ mode }) => ({
   root: path.resolve(__dirname, "client"),
   publicDir: path.resolve(__dirname, "public"), // Change this line
+  optimizeDeps: {
+    force: false, // Tự động quản lý cache, chỉ force khi cần thiết
+    include: [
+      'react',
+      'react-dom',
+      'react-router-dom',
+      '@radix-ui/react-dialog',
+      '@radix-ui/react-select',
+      '@radix-ui/react-toast',
+    ],
+  },
   server: {
     host: "::",
     port: 8080,

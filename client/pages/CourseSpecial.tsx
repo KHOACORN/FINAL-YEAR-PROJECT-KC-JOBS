@@ -90,7 +90,7 @@ const MOCK_COURSES = [
     level: "Trung cấp",
     students: 1100,
     price: "1,700,000 VND",
-    image: "https://aptechsaigon.edu.vn/gw-content/images/1669013270-KzyjPrn.jpg",
+    image: "https://cdn.mcivietnam.com/nhanvien/media/post/uploads/2021/08/B%E1%BA%A3n-sao-c%E1%BB%A7a-IT-Business-analyst-min.png",
     description: "Khóa học Python chuyên sâu cho phân tích dữ liệu và machine learning.",
     tags: ["Python", "Data Science", "Machine Learning"],
     rating: 4.8

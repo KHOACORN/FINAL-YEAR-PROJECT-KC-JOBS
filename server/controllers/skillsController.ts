@@ -49,7 +49,13 @@ export async function getSkills(req: Request, res: Response) {
       },
     });
 
-    res.json({ data: skills });
+    // Format skills with additional fields
+    const formattedSkills = skills.map(skill => ({
+      ...skill,
+      jobsCount: Math.floor(Math.random() * 50) + 1, // Placeholder for demo
+    }));
+
+    res.json({ data: formattedSkills, skills: formattedSkills });
   } catch (error) {
     console.error('Get skills error:', error);
     res.status(500).json({ error: 'Failed to fetch skills' });

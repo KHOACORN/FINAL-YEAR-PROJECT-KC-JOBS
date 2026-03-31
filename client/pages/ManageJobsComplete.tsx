@@ -35,6 +35,7 @@ interface Job {
     name: string;
     logoUrl?: string;
   };
+  skills?: Array<{name: string}>;
 }
 
 interface Company {
@@ -61,7 +62,8 @@ export default function ManageJobsComplete() {
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [editFormData, setEditFormData] = useState({
     title: "", location: "", type: "Full-time", salaryMin: "", salaryMax: "",
-    description: "", requirements: "", benefits: "", isActive: true
+    description: "", requirements: "", benefits: "", isActive: true,
+    skills: ""
   });
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [uploadedImageUrl, setUploadedImageUrl] = useState("");
@@ -224,11 +226,17 @@ export default function ManageJobsComplete() {
 
   const handleEditJob = (job: Job) => {
     setEditingJob(job);
+    // Format skills as comma-separated string
+    const skillsString = job.skills && Array.isArray(job.skills) 
+      ? job.skills.map((s: any) => s.name || s).join(', ')
+      : '';
+    
     setEditFormData({
       title: job.title, location: job.location, type: job.type,
       salaryMin: job.salaryMin?.toString() || "", salaryMax: job.salaryMax?.toString() || "",
       description: job.description || "", requirements: job.requirements || "",
-      benefits: job.benefits || "", isActive: job.isActive
+      benefits: job.benefits || "", isActive: job.isActive,
+      skills: skillsString
     });
     setUploadedImageUrl(job.imageUrl || "");
     setIsEditDialogOpen(true);
@@ -246,6 +254,8 @@ export default function ManageJobsComplete() {
         salaryMin: editFormData.salaryMin ? parseFloat(editFormData.salaryMin) : null,
         salaryMax: editFormData.salaryMax ? parseFloat(editFormData.salaryMax) : null,
         imageUrl: uploadedImageUrl || undefined,
+        // Convert skills string to array
+        skills: editFormData.skills.split(',').map(s => s.trim()).filter(s => s.length > 0).join(', ')
       };
      const response = await fetch(`/api/jobs/${editingJob.id}`, {
        method: 'PUT',
@@ -505,6 +515,23 @@ export default function ManageJobsComplete() {
             <div className="grid gap-2">
               <Label>Phúc lợi</Label>
               <Textarea value={editFormData.benefits} onChange={(e) => setEditFormData({...editFormData, benefits: e.target.value})} rows={3} />
+            </div>
+            
+            {/* Skills Input */}
+            <div className="grid gap-2">
+              <Label className="flex items-center gap-2">
+                Kỹ năng yêu cầu 
+                <span className="text-red-500 text-xs">*</span>
+              </Label>
+              <Textarea 
+                value={editFormData.skills} 
+                onChange={(e) => setEditFormData({...editFormData, skills: e.target.value})} 
+                rows={3}
+                placeholder="Ví dụ: React, TypeScript, JavaScript, CSS"
+              />
+              <p className="text-xs text-muted-foreground">
+                Nhập các kỹ năng cách nhau bằng dấu phẩy. Tối thiểu 1 kỹ năng.
+              </p>
             </div>
             
             {/* Image Upload */}
