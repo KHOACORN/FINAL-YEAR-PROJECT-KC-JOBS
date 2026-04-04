@@ -6,7 +6,7 @@
 
 ```bash
 # Open terminal and clone the repository
-git clone https://github.com/your-username/khoango-main.git
+git clone https://github.com/KHOACORN/FINAL-YEAR-PROJECT-KC-JOBS
 
 # Navigate into the project folder
 cd khoango-main
@@ -30,6 +30,44 @@ npx prisma generate
 # Seed sample data (optional but recommended)
 npx tsx prisma/seed.ts
 ```
+
+**📝 Create `.env` file manually (if needed):**
+
+If `cp .env.example .env` doesn't work, create a new file named `.env` in the project root and add:
+
+```env
+# Server Configuration
+PORT=8080
+NODE_ENV=development
+
+# Database Configuration (SQLite)
+DATABASE_URL="file:./prisma/dev.db"
+
+# JWT Secret (change in production!)
+JWT_SECRET="your-super-secret-jwt-key-change-in-production"
+
+# Google OAuth (Optional - can leave empty for local development)
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
+GOOGLE_CALLBACK_URL="http://localhost:8080/api/auth/google/callback"
+
+# Email Service (Optional - can leave empty for local development)
+EMAIL_SERVICE="gmail"
+EMAIL_USER=""
+EMAIL_PASSWORD=""
+EMAIL_FROM="KC Jobs <noreply@kcjobs.com>"
+
+# Cloudinary for Image Upload (Optional - can leave empty)
+CLOUDINARY_CLOUD_NAME=""
+CLOUDINARY_API_KEY=""
+CLOUDINARY_API_SECRET=""
+
+# Client URLs
+CLIENT_URL="http://localhost:8080"
+API_URL="http://localhost:8080"
+```
+
+> **Note:** Only `PORT`, `DATABASE_URL`, and `JWT_SECRET` are required for local development. Other fields can be left empty or filled later.
 
 ---
 
@@ -68,129 +106,3 @@ Email: employer@test.com
 Password: password123
 Access: /employer/dashboard
 ```
-
----
-
-## 📱 Main Features by Role
-
-### 👤 Guest (Not Logged In)
-- Browse job listings
-- Search jobs by keyword, location
-- Filter by salary, job type, experience level
-- View company profiles
-- Read blog articles
-
-### 🎯 Candidate (Job Seeker)
-- ✅ Apply for jobs
-- ✅ Upload CV/Resume
-- ✅ Save favorite jobs
-- ✅ Track application status
-- ✅ Get job recommendations
-- ✅ Chat with employers
-- ✅ Manage profile & skills
-
-**Path:** Login → Dashboard → Browse Jobs → Apply
-
-### 🏢 Employer (Recruiter)
-- ✅ Post job listings
-- ✅ Manage company profile
-- ✅ View applications
-- ✅ Search candidates
-- ✅ Chat with applicants
-- ✅ Track job performance
-
-**Path:** Login → Employer Dashboard → Post Job → Review Applications
-
-### 👨‍💼 Administrator
-- ✅ Manage users
-- ✅ Approve/reject jobs
-- ✅ View analytics
-- ✅ Moderate content
-- ✅ System settings
-
-**Path:** Login → /admin → Dashboard
-
----
-
-## 🎯 Common Tasks
-
-### First Time Setup
-```bash
-npm install                    # Install dependencies
-cp .env.example .env          # Create environment file
-npx prisma migrate dev        # Setup database
-npx prisma generate           # Generate Prisma client
-npx tsx prisma/seed.ts        # Add sample data
-npm run dev                   # Start server
-```
-
-### Daily Development
-```bash
-npm run dev                   # Start dev server (port 8080)
-```
-
-### Reset Database (if needed)
-```bash
-rm prisma/dev.db              # Delete database (Windows: del prisma\dev.db)
-npx prisma migrate dev        # Re-create
-npx tsx prisma/seed.ts        # Re-seed data
-```
-
----
-
-## 🌐 Available Routes
-
-| Route | Description | Access |
-|-------|-------------|--------|
-| `/` | Homepage | Everyone |
-| `/jobs` | Browse jobs | Everyone |
-| `/companies` | Company listings | Everyone |
-| `/blog` | Blog articles | Everyone |
-| `/login` | Login page | Everyone |
-| `/auth` | Register page | Everyone |
-| `/user/dashboard` | Candidate dashboard | Candidates only |
-| `/employer/dashboard` | Employer dashboard | Employers only |
-| `/admin` | Admin panel | Admins only |
-
----
-
-## 🔧 Troubleshooting
-
-### ❌ Port already in use
-```bash
-# Change port in .env file
-PORT=3000
-
-# Then restart: npm run dev
-```
-
-### ❌ Database errors
-```bash
-# Reset database
-rm prisma/dev.db
-npx prisma migrate dev
-npx tsx prisma/seed.ts
-```
-
-### ❌ Can't login
-```bash
-# Make sure you ran seed script:
-npx tsx prisma/seed.ts
-
-# Use demo accounts above
-```
-
----
-
-## 📞 Need Help?
-
-1. Check if server is running: `http://localhost:8080`
-2. Clear browser cache and try again
-3. Check browser console for errors (F12)
-4. Restart development server
-
----
-
-**That's it! You're ready to go! 🎉**
-
-Happy coding! 

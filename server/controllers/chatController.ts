@@ -2,40 +2,32 @@ import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 
 /**
- * Get recent chat messages for the authenticated user
+ * Get recent chat messages for community chat (public)
  */
 export const getRecentMessages = async (req: Request, res: Response) => {
   try {
     const { limit = '50' } = req.query;
     const limitNum = parseInt(limit as string);
     
-    // Get authenticated user ID
-    const userId = (req as any).user.userId;
-
+    // Get all community messages (no userId filter)
     const messages = await prisma.message.findMany({
-      where: {
-        userId: userId, // Only return messages for this user
-      },
       take: limitNum,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: 'asc' }, // Show oldest first
       include: {
         user: {
           select: {
             id: true,
             name: true,
             avatarUrl: true,
-            role: true, // Add role to user data
+            role: true,
           },
         },
       },
     });
 
-    // Reverse to show oldest first
-    const sortedMessages = messages.reverse();
-
     res.json({
       success: true,
-      messages: sortedMessages,
+      messages: messages,
     });
   } catch (error) {
     console.error('Get messages error:', error);
