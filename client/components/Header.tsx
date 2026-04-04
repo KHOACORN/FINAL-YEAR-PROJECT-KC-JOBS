@@ -405,8 +405,8 @@ export function Header() {
               aria-label="Open Chat"
               onClick={() => {
                 resetUnreadCount();
-                // Scroll to bottom of page where chat button is (in Home component)
-                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+                // Dispatch custom event to open chatbox
+                window.dispatchEvent(new CustomEvent('openChat'));
               }}
             >
               <MessageCircle className="h-5 w-5 text-white drop-shadow-sm dark:text-amber-300" />

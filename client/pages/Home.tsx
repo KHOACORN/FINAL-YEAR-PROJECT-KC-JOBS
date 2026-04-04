@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { 
   Search, 
   MapPin, 
@@ -247,6 +247,19 @@ export default function Home() {
       resetUnreadCount();
     }
   }, [isChatOpen, resetUnreadCount]);
+
+  // Listen for openChat custom event from Header
+  useEffect(() => {
+    const handleOpenChat = () => {
+      setIsChatOpen(true);
+    };
+
+    window.addEventListener('openChat', handleOpenChat);
+    
+    return () => {
+      window.removeEventListener('openChat', handleOpenChat);
+    };
+  }, []);
 
   const handleLocationImageUpload = (locationName: string, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1190,30 +1203,51 @@ export default function Home() {
         </div>
       </section>
             
-      {/* Community Chat Section - Hidden by default, shown when chat is open */}
-      {isChatOpen && (
-        <section className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-background rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col">
-            <div className="flex items-center justify-between p-4 border-b">
-              <h3 className="font-semibold flex items-center gap-2">
-                <MessageCircle className="w-5 h-5 text-amber-500" />
-                {t("home.cta.chat_community")}
-              </h3>
-              <Button 
-                variant="ghost" 
-                size="icon"
-                onClick={() => setIsChatOpen(false)}
-                className="rounded-full"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="flex-1 overflow-hidden">
-              <ChatBox showLoginPrompt={true} />
-            </div>
-          </div>
-        </section>
-      )}
+      {/* Community Chat Section - Enhanced Modal */}
+      <AnimatePresence>
+        {isChatOpen && (
+          <motion.section 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4"
+            onClick={() => setIsChatOpen(false)}
+          >
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ duration: 0.3, type: "spring", damping: 25, stiffness: 300 }}
+              className="bg-background rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden border border-amber-200/30 dark:border-amber-500/30"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between p-5 border-b bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-red-500/10 dark:from-amber-500/20 dark:via-orange-500/20 dark:to-red-500/20">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg">
+                    <MessageCircle className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-lg">{t("home.cta.chat_community")}</h3>
+                    <p className="text-xs text-muted-foreground">Kết nối với cộng đồng KC Jobs</p>
+                  </div>
+                </div>
+                <Button 
+                  variant="ghost" 
+                  size="icon"
+                  onClick={() => setIsChatOpen(false)}
+                  className="rounded-full hover:bg-amber-500/10 transition-all duration-200"
+                >
+                  <X className="h-5 w-5" />
+                </Button>
+              </div>
+              <div className="flex-1 overflow-hidden">
+                <ChatBox showLoginPrompt={true} />
+              </div>
+            </motion.div>
+          </motion.section>
+        )}
+      </AnimatePresence>
             
       {/* CTA Section with Unique Design */}
       <section className="relative py-16 md:py-20">
@@ -1336,16 +1370,19 @@ export default function Home() {
         </div>
       </section>
       
-      {/* Floating Chat Button with Notification Badge */}
+      {/* Floating Chat Button with Enhanced Design */}
       {user && token && (
-        <div 
+        <motion.div 
           ref={elementRef as React.RefObject<HTMLDivElement>}
-          className={`fixed cursor-move rounded-full shadow-lg z-40 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white ${isMobile ? 'p-1.5' : 'p-2'} ${isDragging ? 'ring-2 ring-amber-300 ring-opacity-50 scale-105' : ''}`}
+          className={`fixed cursor-move rounded-full shadow-2xl z-40 bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hover:from-amber-600 hover:via-orange-600 hover:to-red-600 text-white ${isMobile ? 'p-2' : 'p-2.5'} ${isDragging ? 'ring-4 ring-amber-300/50 scale-110' : ''}`}
           style={{
             left: `${position.x}px`,
             top: `${position.y}px`,
-            transition: isDragging ? 'none' : 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+            transition: isDragging ? 'none' : 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+            boxShadow: '0 8px 32px rgba(245, 158, 11, 0.4)'
           }}
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.95 }}
           onMouseDown={handleMouseDown}
           onTouchStart={handleTouchStart}
         >
@@ -1355,16 +1392,20 @@ export default function Home() {
             onClick={() => setIsChatOpen(!isChatOpen)}
             aria-label="Open chat"
           >
-            <MessageCircle className={`${isMobile ? 'h-3.5 w-3.5' : 'h-4 w-4'}`} />
+            <MessageCircle className={`${isMobile ? 'h-4 w-4' : 'h-5 w-5'}`} />
             {unreadMessages > 0 && (
-              <Badge className={`absolute bg-red-500 text-white rounded-full flex items-center justify-center p-0 ${isMobile ? 'top-0 right-0 h-2.5 w-2.5 text-[6px]' : '-top-1 -right-1 h-3 w-3 text-[8px]'}`}>
+              <motion.div
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                className={`absolute bg-red-500 text-white rounded-full flex items-center justify-center font-bold ${isMobile ? 'top-0 right-0 h-3 w-3 text-[7px]' : '-top-1 -right-1 h-4 w-4 text-[9px]'}`}
+              >
                 {unreadMessages > 9 ? '9+' : unreadMessages}
-              </Badge>
+              </motion.div>
             )}
             {/* Drag handle indicator */}
-            <div className={`absolute rounded-full bg-white/30 border border-white/50 ${isMobile ? 'bottom-0 right-0 w-1 h-1' : '-bottom-0 -right-0 w-1.5 h-1.5'}`}></div>
+            <div className={`absolute rounded-full bg-white/40 border border-white/60 ${isMobile ? 'bottom-0 right-0 w-1.5 h-1.5' : '-bottom-0.5 -right-0.5 w-2 h-2'}`}></div>
           </Button>
-        </div>
+        </motion.div>
       )}
     </div>
   );
