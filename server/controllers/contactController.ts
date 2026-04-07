@@ -64,7 +64,7 @@ export async function getContactMessages(req: Request, res: Response) {
 // Get contact message by ID (admin only)
 export async function getContactMessageById(req: Request, res: Response) {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
 
     const message = await prisma.contactMessage.findUnique({
       where: { id },
@@ -119,7 +119,7 @@ export async function getUserContactMessages(req: Request, res: Response) {
 // Update contact message status (admin only)
 export async function updateContactMessageStatus(req: Request, res: Response) {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { status, response, respondedBy } = req.body;
 
     const message = await prisma.contactMessage.findUnique({
@@ -161,7 +161,7 @@ export async function updateContactMessageStatus(req: Request, res: Response) {
 // Delete contact message (admin only)
 export async function deleteContactMessage(req: Request, res: Response) {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
 
     const message = await prisma.contactMessage.findUnique({
       where: { id },

@@ -184,9 +184,9 @@ export const getJobs: RequestHandler = async (req, res) => {
 // Get job by ID
 export const getJobById: RequestHandler = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     
-    const job = await prisma.job.findUnique({
+    const job: any = await prisma.job.findUnique({
       where: { id },
       include: {
         company: true,
@@ -206,7 +206,7 @@ export const getJobById: RequestHandler = async (req, res) => {
     // Format the response
     const formattedJob = {
       ...job,
-      skills: job.skills.map(js => js.skill),
+      skills: job.skills.map((js: any) => js.skill),
     };
 
     return res.json(formattedJob);
@@ -428,7 +428,7 @@ export const createJob: RequestHandler = async (req, res) => {
 // Update a job
 export const updateJob: RequestHandler = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const user = (req as any).user as { userId: string, email: string, role: string };
     
     console.log('[UPDATE JOB] === START ===');
@@ -437,7 +437,7 @@ export const updateJob: RequestHandler = async (req, res) => {
     console.log('[UPDATE JOB] Request body:', JSON.stringify(req.body, null, 2));
     
     // Find the job
-    const job = await prisma.job.findUnique({
+    const job: any = await prisma.job.findUnique({
       where: { id },
       include: { company: true },
     });
@@ -613,11 +613,11 @@ export const updateJob: RequestHandler = async (req, res) => {
 // Delete a job
 export const deleteJob: RequestHandler = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const user = (req as any).user as { userId: string, email: string, role: string };
     
     // Find the job
-    const job = await prisma.job.findUnique({
+    const job: any = await prisma.job.findUnique({
       where: { id },
       include: { company: true },
     });
@@ -674,7 +674,7 @@ export async function getSuggestedCandidates(req: Request, res: Response) {
       return res.status(403).json({ error: 'Only employers can get candidate suggestions' });
     }
     
-    const { id: jobId } = req.params;
+    const jobId = req.params.id as string;
     
     // Validate input
     if (!jobId) {
@@ -682,7 +682,7 @@ export async function getSuggestedCandidates(req: Request, res: Response) {
     }
     
     // Find the job
-    const job = await prisma.job.findUnique({
+    const job: any = await prisma.job.findUnique({
       where: { id: jobId },
       include: {
         skills: {
@@ -734,17 +734,17 @@ export async function getSuggestedCandidates(req: Request, res: Response) {
       // Calculate skill match score (0-100)
       let skillMatchScore = 0;
       if (job.skills.length > 0) {
-        const matchingSkills = job.skills.filter(jobSkill => 
-          candidate.userSkills.some(userSkill => userSkill.skillId === jobSkill.skillId)
+        const matchingSkills = job.skills.filter((jobSkill: any) => 
+          candidate.userSkills.some((userSkill: any) => userSkill.skillId === jobSkill.skillId)
         );
         skillMatchScore = (matchingSkills.length / job.skills.length) * 100;
       }
       
       // Calculate experience relevance (simplified)
       let experienceScore = 0;
-      if (candidate.experience) {
+      if ((candidate as any).experience) {
         // Try to extract years from experience string
-        const experienceMatch = candidate.experience.match(/(\d+)/);
+        const experienceMatch = (candidate as any).experience.match(/(\d+)/);
         if (experienceMatch) {
           const years = parseInt(experienceMatch[1]);
           // Assume 5+ years is perfect match, scale accordingly
@@ -760,13 +760,13 @@ export async function getSuggestedCandidates(req: Request, res: Response) {
         name: candidate.name,
         title: candidate.title || 'Chưa cập nhật',
         location: candidate.address || 'Chưa cập nhật',
-        experience: candidate.experience || 'Chưa cập nhật',
+        experience: (candidate as any).experience || 'Chưa cập nhật',
         education: candidate.education || 'Chưa cập nhật',
         avatarUrl: candidate.avatarUrl,
         bio: candidate.bio || '',
         email: candidate.email,
         phone: candidate.phone,
-        skills: candidate.userSkills.map(us => us.skill.name),
+        skills: candidate.userSkills.map((us: any) => us.skill.name),
         applicationsCount: candidate._count.applications,
         matchScore,
       };

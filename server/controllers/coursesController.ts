@@ -64,7 +64,7 @@ export async function getCourses(req: Request, res: Response) {
 // Get single course by ID
 export async function getCourseById(req: Request, res: Response) {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
 
     const course = await prisma.course.findUnique({
       where: { id },
@@ -228,7 +228,7 @@ export async function updateCourse(req: Request, res: Response) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
     
-    const { id } = req.params;
+    const id = req.params.id as string;
     const body = createCourseSchema.partial().parse(req.body);
 
     const course = await prisma.course.findUnique({
@@ -286,7 +286,7 @@ export async function deleteCourse(req: Request, res: Response) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
     
-    const { id } = req.params;
+    const id = req.params.id as string;
 
     const course = await prisma.course.findUnique({
       where: { id },

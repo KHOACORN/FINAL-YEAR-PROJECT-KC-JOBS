@@ -67,7 +67,7 @@ export const getAllBlogs = async (req: Request, res: Response) => {
  */
 export const getBlogBySlug = async (req: Request, res: Response) => {
   try {
-    const { slug } = req.params;
+    const slug = req.params.slug as string;
 
     const blog = await prisma.blog.findUnique({
       where: { slug },
@@ -160,7 +160,7 @@ export const getAdminBlogs = async (req: Request, res: Response) => {
  */
 export const getAdminBlogById = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
 
     const blog = await prisma.blog.findUnique({
       where: { id },
@@ -222,7 +222,7 @@ export const createBlog = async (req: Request, res: Response) => {
  */
 export const updateBlog = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { title, content, excerpt, category, status, slug, imageUrl } = req.body;
 
     // Generate slug if not provided
@@ -254,7 +254,7 @@ export const updateBlog = async (req: Request, res: Response) => {
  */
 export const deleteBlog = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
 
     await prisma.blog.delete({ where: { id } });
 

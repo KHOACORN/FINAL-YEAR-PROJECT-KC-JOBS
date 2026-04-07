@@ -59,7 +59,7 @@ export const uploadCourseImage = async (req: Request, res: Response) => {
 // Delete course image
 export const deleteCourseImage = async (req: Request, res: Response) => {
   try {
-    const { filename } = req.params;
+    const filename = req.params.filename as string;
     const filePath = path.join('uploads/courses', filename);
 
     if (fs.existsSync(filePath)) {

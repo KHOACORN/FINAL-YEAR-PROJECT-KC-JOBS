@@ -141,7 +141,7 @@ export const getAllUsers = async (req: Request, res: Response) => {
 
 export const updateUser = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { name, email, role, phone, address, bio, isActive } = req.body;
 
     const user = await prisma.user.update({
@@ -177,7 +177,7 @@ export const updateUser = async (req: Request, res: Response) => {
 
 export const deleteUser = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
 
     // Check if user is admin
     const user = await prisma.user.findUnique({ where: { id } });
@@ -249,7 +249,7 @@ export const getAllJobs = async (req: Request, res: Response) => {
 
 export const updateJob = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { title, description, location, type, experienceLevel, salaryMin, salaryMax, isActive } = req.body;
 
     const job = await prisma.job.update({
@@ -280,7 +280,7 @@ export const updateJob = async (req: Request, res: Response) => {
 
 export const deleteJob = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
 
     await prisma.job.delete({ where: { id } });
 
@@ -339,7 +339,7 @@ export const getAllCompanies = async (req: Request, res: Response) => {
 
 export const updateCompany = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { name, website, description, size, founded, location, industryId } = req.body;
 
     const company = await prisma.company.update({
@@ -391,7 +391,7 @@ export const uploadMedia = async (req: Request, res: Response) => {
 
 export const deleteMedia = async (req: Request, res: Response) => {
   try {
-    const { filename } = req.params;
+    const filename = req.params.filename as string;
     const filePath = path.join('uploads/admin', filename);
 
     if (fs.existsSync(filePath)) {
@@ -459,7 +459,7 @@ export const getAllApplications = async (req: Request, res: Response) => {
 
 export const updateApplication = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { status, feedback, interviewDate } = req.body;
 
     const application = await prisma.application.findUnique({
@@ -482,10 +482,16 @@ export const updateApplication = async (req: Request, res: Response) => {
           select: { id: true, name: true, email: true }
         },
         job: {
-          select: { id: true, title: true, company: { select: { name: true } } }
+          select: { 
+            id: true, 
+            title: true, 
+            company: { 
+              select: { name: true } 
+            } 
+          }
         }
       }
-    });
+    }) as any;
 
     // Send notification if status changed OR if feedback was added/updated
     const statusChanged = status && status !== application.status;

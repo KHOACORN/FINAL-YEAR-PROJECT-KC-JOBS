@@ -133,7 +133,7 @@ export async function getApplication(req: Request, res: Response) {
     if (!userId) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
-    const { applicationId } = req.params;
+    const applicationId = req.params.applicationId as string;
 
     const application = await prisma.application.findUnique({
       where: { id: applicationId },
@@ -270,7 +270,7 @@ export async function withdrawApplication(req: Request, res: Response) {
     if (!userId) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
-    const { applicationId } = req.params;
+    const applicationId = req.params.applicationId as string;
 
     const application = await prisma.application.findUnique({
       where: { id: applicationId },
@@ -602,7 +602,7 @@ export async function respondToApplication(req: Request, res: Response) {
     }
     
     // Sửa lỗi: sử dụng req.params.id thay vì req.params.applicationId
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { message, status, interviewDate } = req.body;
     
     // Validate input
@@ -704,7 +704,7 @@ export async function respondToApplication(req: Request, res: Response) {
           },
         },
       },
-    });
+    }) as any;
     
     // Send notification if status changed OR if feedback was added/updated
     const statusChanged = status && status !== application.status;
